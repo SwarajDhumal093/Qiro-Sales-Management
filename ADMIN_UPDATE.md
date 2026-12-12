@@ -1,4 +1,0 @@
-# Admin update
-Run backend/database/admin_lead_sources_update.sql in the existing Supabase SQL editor once, then refresh the app. It adds source records and the missing updated_at column without deleting records. Existing inactive sources remain inactive.
-Staff filters use the existing salesperson ownership fields and loaded API records; existing API pagination limits remain. Notifications remain personal because the API returns only the signed-in user's notifications. Pending staff applications and company holidays remain unfiltered. Follow-ups default to list for admins, with a separate schedule board; no records are deleted. Interest status uses the existing engagement_status field, separate from pipeline status.
-Install dependencies with npm ci --include=dev in frontend and backend, restore existing backend/.env, and run npm run dev in each. Syntax checked; full build/runtime not verified because dependency cache is incomplete.

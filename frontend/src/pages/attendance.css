@@ -1,0 +1,25 @@
+.attendance-toolbar { display:flex; flex-wrap:wrap; align-items:center; gap:8px; min-width:0; }
+.attendance-button { display:inline-flex; align-items:center; justify-content:center; gap:7px; min-height:40px; padding:0 13px; border:1px solid #d5dfe8; border-radius:10px; background:white; color:#18476c; font-size:13px; font-weight:650; cursor:pointer; white-space:nowrap; text-decoration:none; }
+.attendance-button:hover:not(:disabled) { filter:brightness(.96); }
+.attendance-button:disabled { cursor:not-allowed; opacity:.48; }
+.attendance-in { background:#087b57; border-color:#087b57; color:white; }
+.attendance-out { background:#fff5f5; border-color:#f1c4c4; color:#a32b32; }
+.attendance-leave { background:#18476c; color:white; border-color:#18476c; }
+.attendance-date-label { display:inline-flex; align-items:center; gap:8px; font-size:12px; font-weight:700; color:#64748b; text-transform:uppercase; }
+.attendance-date { min-height:40px; min-width:145px; border:1px solid #d5dfe8; border-radius:10px; background:#fff; color:#0f172a; padding:7px 10px; font-family:inherit; font-size:13px; font-weight:600; color-scheme:light; }
+.attendance-date::-webkit-calendar-picker-indicator { cursor:pointer; opacity:.75; }
+.attendance-date:focus-visible,.attendance-button:focus-visible { outline:2px solid #18476c; outline-offset:2px; }
+/* Attendance toggle and Salesperson Dashboard header controls. */
+.attendance-toggle {min-width:118px;min-height:40px;font-weight:700;transition:background-color .15s,border-color .15s,box-shadow .15s;}
+.attendance-toggle.attendance-in {background:#087b57;border-color:#087b57;color:#fff;}
+.attendance-toggle.attendance-out {background:#fff5f5;border-color:#e9b9bd;color:#a32b32;}
+.sales-workspace .sales-dashboard-date {margin-top:4px;font-size:12px;line-height:1.4;color:#64748b;font-weight:600;}
+.sales-workspace .sales-dashboard-attendance {display:flex;justify-content:flex-end;}
+.sales-workspace .sales-dashboard-actions {display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px;}
+.sales-workspace .sales-dashboard-filters {flex:1 1 auto;min-width:0;}
+.sales-workspace .sales-dashboard-filters>.qiro-filter-bar.flex {padding:0;border:0;border-radius:0;box-shadow:none;background:transparent;}
+.sales-workspace .sales-dashboard-refresh {margin-left:auto;background:#f1f5f9;border-color:#cbd5e1;}
+@media(max-width:640px){.sales-workspace .sales-dashboard-actions {gap:8px;}.sales-workspace .sales-dashboard-filters {flex:1 1 150px;}}
+
+.sales-workspace .sales-attendance-actions {width:100%;}
+.sales-workspace .sales-attendance-right {margin-left:auto;display:flex;align-items:center;gap:8px;flex-wrap:wrap;justify-content:flex-end;}

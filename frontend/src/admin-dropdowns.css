@@ -1,0 +1,119 @@
+/* Qiro Admin single-select menus, including forms rendered in a body portal. */
+@supports (appearance: base-select) and selector(select::picker(select)) {
+  @scope (body:has(.admin-workspace)) {
+    select:not([multiple], [size]),
+    select:not([multiple], [size])::picker(select) {
+      appearance: base-select;
+    }
+
+    select:not([multiple], [size]) {
+      align-items: center;
+      gap: .5rem;
+      cursor: pointer;
+    }
+
+    .qiro-filter-bar select.bg-transparent {
+      border: 0;
+      border-radius: 0;
+      padding-block: 0;
+    }
+
+    select:disabled { cursor: not-allowed; }
+
+    select::picker-icon {
+      content: "";
+      width: .5rem;
+      height: .5rem;
+      margin-inline: .25rem;
+      border: solid #64748b;
+      border-width: 0 1.5px 1.5px 0;
+      rotate: 45deg;
+      transition: rotate 160ms ease;
+    }
+
+    select:open::picker-icon { rotate: 225deg; }
+
+    select::picker(select) {
+      box-sizing: border-box;
+      min-inline-size: min(100%, 190px);
+      inline-size: max(anchor-size(width), 190px);
+      max-inline-size: calc(100vw - 1.5rem);
+      max-block-size: min(15rem, 50dvh);
+      margin-block: .375rem;
+      padding: .375rem;
+      overflow: auto;
+      overscroll-behavior: contain;
+      border: 1px solid #cbd5e1;
+      border-left: 4px solid #18476c;
+      border-radius: 1rem;
+      background: linear-gradient(180deg, #fff, #f8fafc);
+      box-shadow: 0 20px 44px -12px rgb(24 71 108 / 28%),
+                  0 4px 12px rgb(15 23 42 / 6%);
+      font-family: var(--font-sans, system-ui);
+    }
+
+    select:open::picker(select) {
+      animation: qiro-dropdown-open 200ms cubic-bezier(.22, 1, .36, 1);
+    }
+
+    select:not([multiple], [size]) option {
+      position: relative;
+      display: flex;
+      align-items: center;
+      gap: .5rem;
+      padding: .5rem .75rem;
+      border-radius: .75rem;
+      color: #334155;
+      font-size: .75rem;
+      font-weight: 600;
+      line-height: 1rem;
+      white-space: normal;
+      overflow-wrap: anywhere;
+      cursor: pointer;
+    }
+
+    option::before {
+      content: "";
+      flex: 0 0 .5rem;
+      height: .5rem;
+      border-radius: 50%;
+      background: #cbd5e1;
+    }
+
+    option::after {
+      content: "";
+      position: absolute;
+      inset: 20% auto 20% 0;
+      width: 3px;
+      border-radius: 999px;
+      background: #18476c;
+      transform: scaleY(0);
+      transition: transform 160ms ease;
+    }
+
+    select option:is(:hover, :focus-visible):enabled {
+      background: #f1f5f9;
+      color: #18476c;
+    }
+
+    select option:checked:enabled {
+      background: #e7eef4;
+      color: #18476c;
+    }
+
+    option:checked::before { background: #18476c; }
+    option:is(:checked, :hover, :focus-visible):enabled::after { transform: scaleY(1); }
+    option::checkmark { order: 1; margin-inline-start: auto; color: #18476c; }
+    select option:disabled { color: #94a3b8; cursor: not-allowed; }
+
+    @media (prefers-reduced-motion: reduce) {
+      select:open::picker(select) { animation: none; }
+      select::picker-icon, option::after { transition: none; }
+    }
+  }
+}
+
+@keyframes qiro-dropdown-open {
+  from { opacity: 0; transform: translateY(-6px) scale(.985); }
+  to   { opacity: 1; transform: translateY(0) scale(1); }
+}

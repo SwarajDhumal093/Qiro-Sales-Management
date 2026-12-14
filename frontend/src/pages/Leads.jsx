@@ -7,6 +7,8 @@ import {
   Avatar,
   Chip,
   initialsOf,
+  interestStatusLabel,
+  interestStatusTone,
   leadTemperature,
   leadTemperatureTone,
   stageTone
@@ -264,7 +266,18 @@ export default function Leads() {
     return filterBySalesperson(leads, staff.person).filter((l) => {
       const matchQ =
         !q ||
-        [l.name, l.company, l.email, l.phone, l.owner, l.source, l.raw?.client_location?.city, l.raw?.client_location?.state, l.raw?.client_location?.pincode]
+        [
+          l.name,
+          l.company,
+          l.email,
+          l.phone,
+          l.owner,
+          l.source,
+          interestStatusLabel(l.raw?.engagement_status),
+          l.raw?.client_location?.city,
+          l.raw?.client_location?.state,
+          l.raw?.client_location?.pincode
+        ]
           .join(" ")
           .toLowerCase()
           .includes(q);
@@ -283,7 +296,7 @@ export default function Leads() {
   };
 
   const exportCsv = () => {
-    const header = ["Name", "Company", "Email", "Phone", "Stage", "Value", "Source"];
+    const header = ["Name", "Company", "Email", "Phone", "Stage", "Interest Status", "Value", "Source"];
     if (isAdmin) header.push("Assigned to");
     const body = rows.map((l) =>
       [
@@ -292,6 +305,7 @@ export default function Leads() {
         l.email,
         l.phone,
         l.stage,
+        interestStatusLabel(l.raw?.engagement_status),
         l.value,
         l.source,
         ...(isAdmin ? [l.owner] : [])
@@ -359,6 +373,7 @@ export default function Leads() {
             />
             <Th>Lead</Th>
             <Th>Stage</Th>
+            <Th>Interest Status</Th>
             <Th>Probability</Th>
             <Th className="text-right">Value</Th>
             <Th>Source</Th>
@@ -370,7 +385,7 @@ export default function Leads() {
         <tbody>
           {rows.length === 0 ? (
             <EmptyRow
-              colSpan={isAdmin ? 10 : 8}
+              colSpan={isAdmin ? 11 : 9}
               message={loading ? "Loading leads…" : "No leads match this view"}
             />
           ) : (
@@ -397,6 +412,11 @@ export default function Leads() {
                 <Td>
                   <Chip tone={stageTone(l.stage)} dot>
                     {l.stage}
+                  </Chip>
+                </Td>
+                <Td>
+                  <Chip tone={interestStatusTone(l.raw?.engagement_status)} dot>
+                    {interestStatusLabel(l.raw?.engagement_status)}
                   </Chip>
                 </Td>
                 <Td>

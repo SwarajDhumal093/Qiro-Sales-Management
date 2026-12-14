@@ -59,6 +59,23 @@ const statusTones = {
 };
 const stageTone = (stage) => stageTones[stage] ?? "muted";
 const statusTone = (status) => statusTones[status] ?? "muted";
+const INTEREST_STATUS_META = {
+  INTERESTED: { label: "Interested", tone: "success" },
+  LEAST_INTERESTED: { label: "Least Interested", tone: "warning" },
+  NOT_INTERESTED: { label: "Not Interested", tone: "danger" },
+  NOT_CONNECTED: { label: "Not Connected", tone: "muted" },
+  QUOTED: { label: "Quoted", tone: "primary" },
+  LEAD_PROGRESS: { label: "Lead Progress", tone: "info" }
+};
+const interestStatusLabel = (status) => {
+  const key = String(status ?? "").toUpperCase();
+  if (INTEREST_STATUS_META[key]) return INTEREST_STATUS_META[key].label;
+  return key
+    ? key.toLowerCase().replace(/_/g, " ").replace(/\b\w/g, (ch) => ch.toUpperCase())
+    : "Not Set";
+};
+const interestStatusTone = (status) =>
+  INTEREST_STATUS_META[String(status ?? "").toUpperCase()]?.tone ?? "muted";
 const defaultLeadProbability = {
   NEW: 30,
   CONTACTED: 50,
@@ -190,6 +207,8 @@ export {
   Panel,
   StatCard,
   initialsOf,
+  interestStatusLabel,
+  interestStatusTone,
   leadProbability,
   leadTemperature,
   leadTemperatureTone,

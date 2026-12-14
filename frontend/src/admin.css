@@ -34,7 +34,7 @@ body:has(.admin-workspace) :is(h1, h2, h3, .font-display) {
 }
 
 .admin-workspace .rail-surface {
-  background: linear-gradient(180deg, #10314f, #18476c 54%, #102e49);
+  background: linear-gradient(160deg, #18476C 0%, #18476C 45%, #006A61 100%);
   border-right: 1px solid rgb(255 255 255 / 15%);
 }
 

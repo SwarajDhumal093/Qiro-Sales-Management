@@ -1,6 +1,13 @@
 import { useState } from "react";
-import { useLocation, useNavigate } from "react-router-dom";
-import { Eye, EyeOff } from "lucide-react";
+import { Link, useLocation, useNavigate } from "react-router-dom";
+import {
+  ArrowRight,
+  CheckCircle2,
+  Eye,
+  EyeOff,
+  Lock,
+  Mail
+} from "lucide-react";
 import { useAuth } from "../lib/auth";
 import { enableLeadLocationAtLogin } from "../lib/leadLocationConsent";
 
@@ -52,118 +59,157 @@ export default function Login() {
     }
   };
 
-  return (
-    <main className="login-page">
-      <section className="login-brand-panel">
-        <BrandMark className="login-watermark login-brand-watermark" />
+  const hasUsername = username.trim().length > 0;
 
-        <div className="login-brand-content">
-          <h2 className="login-welcome">Welcome to</h2>
-          <div className="login-brand-logo">
+  return (
+    <main className="relative min-h-screen flex items-center justify-center overflow-hidden bg-gradient-to-br from-[#18476C] via-[#18476C] to-[#006A61] text-[#0F172A] antialiased">
+      {/* Subtle Geometric Sales Grid Backdrop */}
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-0 opacity-10"
+        style={{
+          backgroundImage: "radial-gradient(circle at 1px 1px, #FFFFFF 1px, transparent 0)",
+          backgroundSize: "28px 28px"
+        }}
+      />
+      <BrandMark className="pointer-events-none absolute -bottom-28 -left-24 size-96 text-[#E7EEF4] opacity-10 -rotate-12" />
+
+      {/* Centered Two-Column Content */}
+      <div className="relative z-10 w-full max-w-5xl mx-auto px-6 py-12 grid grid-cols-1 lg:grid-cols-2 items-stretch justify-items-center gap-10 lg:gap-12">
+        {/* Left Brand & Title (same sizes as before, aligned upward to the card's top height) */}
+        <section className="w-full max-w-md flex flex-col items-center justify-start text-center lg:items-start lg:text-left gap-6 text-white">
+          <div className="inline-flex items-center justify-center rounded-xl bg-white px-6 py-3.5 shadow-lg">
             <img
-              src="/qiro_login_custom.png"
+              src="/qiro_full_logo.png"
               alt="Qiro Tech Innovation Pvt. Ltd."
-              className="login-logo-image"
+              className="h-14 sm:h-16 w-auto object-contain"
             />
           </div>
-          <p className="login-brand-copy">
-            Enterprise Customer Relationship &amp; Revenue Operations
-            <span>Leads, Quotations, GST Invoicing &amp; Team Performance</span>
-          </p>
-        </div>
 
-        <p className="login-brand-footer">
-          Powered by <strong>Qiro Tech Innovation Pvt. Ltd.</strong>
-        </p>
+          <div className="flex flex-col gap-3">
+            <h1 className="font-display text-[32px] leading-[38px] sm:text-[42px] sm:leading-[48px] font-extrabold tracking-[-0.02em] text-white">
+              Sales Management
+            </h1>
+            <p className="text-base sm:text-lg leading-relaxed font-medium text-[#E7EEF4] text-pretty">
+              Qiro CRM — Enterprise Customer Relationship &amp; Revenue Intelligence Platform
+            </p>
+          </div>
+        </section>
 
-        <svg
-          aria-hidden="true"
-          className="cloud-divider"
-          viewBox="0 0 160 1000"
-          preserveAspectRatio="none"
-          xmlns="http://www.w3.org/2000/svg"
-        >
-          {/* Layer 1: Furthest back translucent wave */}
-          <path
-            d="M 160,0 L 35,0 C 75,30 75,90 40,125 C 85,155 85,225 45,260 C 95,300 95,380 50,420 C 100,460 100,540 55,580 C 125,630 125,740 60,790 C 105,830 105,900 50,940 C 80,965 80,985 45,1000 L 160,1000 Z"
-            fill="rgba(255, 255, 255, 0.35)"
-          />
-          {/* Layer 2: Middle translucent wave */}
-          <path
-            d="M 160,0 L 55,0 C 95,35 95,95 60,130 C 105,165 105,235 65,270 C 115,310 115,390 70,430 C 120,470 120,550 75,590 C 145,640 145,750 80,800 C 125,840 125,910 70,950 C 100,975 100,990 65,1000 L 160,1000 Z"
-            fill="rgba(255, 255, 255, 0.55)"
-          />
-          {/* Layer 3: Top solid wave matching the right panel */}
-          <path
-            d="M 160,0 L 75,0 C 115,40 115,100 80,135 C 125,170 125,240 85,275 C 135,315 135,395 90,435 C 140,475 140,555 95,595 C 160,645 160,755 100,805 C 145,845 145,915 90,955 C 120,980 120,995 85,1000 L 160,1000 Z"
-            fill="#F8FAFC"
-          />
-        </svg>
-      </section>
+        {/* Right Floating Sign-In Card */}
+        <section className="w-full max-w-md rounded-[20px] bg-[#F8FAFC] p-6 sm:p-7 shadow-2xl border border-white flex flex-col gap-4">
+          {/* Card Top Brand Pill */}
+          <div className="mx-auto inline-flex items-center justify-center rounded-xl bg-white px-6 py-3.5 border border-[#CBD5E1] shadow-sm">
+            <img src="/qiro_full_logo.png" alt="Qiro CRM" className="h-14 sm:h-16 w-auto object-contain" />
+          </div>
 
-      <section className="login-form-panel">
-        <BrandMark className="login-watermark login-form-watermark" />
-        <div className="login-form-container">
-          <header className="login-form-heading">
-            <h1>Log in</h1>
-
+          <header>
+            <h2 className="font-display text-[24px] leading-[30px] font-bold tracking-[-0.015em] text-[#0F172A]">
+              Sign In
+            </h2>
           </header>
 
-          <form className="login-form" onSubmit={onSubmit}>
-            <label className="sr-only" htmlFor="username">User ID</label>
-            <input
-              id="username"
-              type="text"
-              value={username}
-              onChange={(event) => setUsername(event.target.value)}
-              required
-              autoComplete="username"
-              placeholder="Username or email"
-              aria-label="User ID"
-              className="login-input"
-            />
-
-            <div className="login-password-field">
-              <label className="sr-only" htmlFor="password">Password</label>
-              <input
-                id="password"
-                type={showPassword ? "text" : "password"}
-                value={password}
-                onChange={(event) => setPassword(event.target.value)}
-                required
-                autoComplete="current-password"
-                placeholder="Password"
-                className="login-input"
-              />
-              <button
-                type="button"
-                aria-label={showPassword ? "Hide password" : "Show password"}
-                aria-pressed={showPassword}
-                onClick={() => setShowPassword((value) => !value)}
-                className="login-password-toggle"
-              >
-                {showPassword ? <EyeOff aria-hidden="true" /> : <Eye aria-hidden="true" />}
-              </button>
-            </div>
-
-            <label className="login-remember">
-              <input
-                type="checkbox"
-                checked={rememberMe}
-                onChange={(event) => setRememberMe(event.target.checked)}
-              />
-              <span>Remember Me</span>
+          <form className="flex flex-col gap-4" onSubmit={onSubmit}>
+            {/* Work Email or Username Field */}
+            <label htmlFor="username" className="flex flex-col gap-1">
+              <span className="text-xs leading-4 font-semibold tracking-[0.02em] text-[#0F172A]">
+                Work Email or Username
+              </span>
+              <div className="relative flex items-center">
+                <Mail
+                  className="pointer-events-none absolute left-3 size-[18px] text-[#475569]"
+                  aria-hidden="true"
+                />
+                <input
+                  id="username"
+                  type="text"
+                  value={username}
+                  onChange={(event) => setUsername(event.target.value)}
+                  required
+                  autoComplete="username"
+                  placeholder="you@qiro.in or username"
+                  className="h-11 w-full rounded-[12px] border border-[#CBD5E1] bg-white pl-10 pr-10 text-sm font-medium text-[#0F172A] placeholder:text-[#475569] focus:border-[#18476C] focus:outline-none focus:ring-2 focus:ring-[#18476C]/20"
+                />
+                {hasUsername ? (
+                  <CheckCircle2
+                    className="pointer-events-none absolute right-3 size-[18px] text-[#166534]"
+                    aria-hidden="true"
+                  />
+                ) : null}
+              </div>
             </label>
 
-            {error ? <p role="alert" className="login-error">{error}</p> : null}
+            {/* Password Field */}
+            <label htmlFor="password" className="flex flex-col gap-1">
+              <span className="text-xs leading-4 font-semibold tracking-[0.02em] text-[#0F172A]">
+                Password
+              </span>
+              <div className="relative flex items-center">
+                <Lock
+                  className="pointer-events-none absolute left-3 size-[18px] text-[#475569]"
+                  aria-hidden="true"
+                />
+                <input
+                  id="password"
+                  type={showPassword ? "text" : "password"}
+                  value={password}
+                  onChange={(event) => setPassword(event.target.value)}
+                  required
+                  autoComplete="current-password"
+                  placeholder="Enter your password"
+                  className="h-11 w-full rounded-[12px] border border-[#CBD5E1] bg-white pl-10 pr-11 text-sm font-medium text-[#0F172A] placeholder:text-[#475569] focus:border-[#18476C] focus:outline-none focus:ring-2 focus:ring-[#18476C]/20"
+                />
+                <button
+                  type="button"
+                  aria-label={showPassword ? "Hide password" : "Show password"}
+                  aria-pressed={showPassword}
+                  onClick={() => setShowPassword((value) => !value)}
+                  className="absolute right-2 inline-flex size-8 items-center justify-center rounded-[6px] text-[#475569] hover:bg-[#F1F5F9]"
+                >
+                  {showPassword ? (
+                    <EyeOff className="size-[18px]" aria-hidden="true" />
+                  ) : (
+                    <Eye className="size-[18px]" aria-hidden="true" />
+                  )}
+                </button>
+              </div>
+            </label>
 
-            <button type="submit" disabled={busy} className="login-submit">
-              {busy ? "Logging in..." : "Log in"}
+            <div className="flex items-center justify-between gap-2">
+              <label className="flex items-center gap-2 cursor-pointer select-none">
+                <input
+                  type="checkbox"
+                  checked={rememberMe}
+                  onChange={(event) => setRememberMe(event.target.checked)}
+                  className="size-4 rounded-[6px] border border-[#CBD5E1] accent-[#18476C] focus:ring-[#18476C]"
+                />
+                <span className="text-sm font-medium text-[#475569]">Remember me</span>
+              </label>
+              <Link to="/staff-signup" className="text-xs font-semibold text-[#18476C] hover:underline">
+                Request staff access
+              </Link>
+            </div>
+
+            {error ? (
+              <p
+                role="alert"
+                className="rounded-[10px] border border-[#BA1A1A]/25 bg-[#FFDAD6]/60 px-3 py-2 text-xs font-semibold text-[#93000A]"
+              >
+                {error}
+              </p>
+            ) : null}
+
+            <button
+              type="submit"
+              disabled={busy}
+              className="inline-flex h-11 w-full items-center justify-center gap-2 rounded-[12px] bg-[#18476C] px-4 text-sm font-bold text-white transition-colors duration-150 hover:bg-[#18476C]/90 disabled:cursor-not-allowed disabled:opacity-65 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#18476C] focus-visible:ring-offset-2"
+            >
+              <span>{busy ? "Signing in..." : "Sign In"}</span>
+              <ArrowRight className="size-4" aria-hidden="true" />
             </button>
-
           </form>
-        </div>
-      </section>
+        </section>
+      </div>
     </main>
   );
 }

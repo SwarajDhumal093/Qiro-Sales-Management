@@ -67,13 +67,13 @@ export default function Login() {
             />
           </div>
           <p className="login-brand-copy">
-            With the love of crores of people Nagad won
-            <span>Most Emerging Brand of Bangladesh 2023</span>
+            Enterprise Customer Relationship &amp; Revenue Operations
+            <span>Leads, Quotations, GST Invoicing &amp; Team Performance</span>
           </p>
         </div>
 
         <p className="login-brand-footer">
-          Developed by <strong>Digicon Technologies PLC</strong>
+          Powered by <strong>Qiro Tech Innovation Pvt. Ltd.</strong>
         </p>
 
         <svg
@@ -118,7 +118,7 @@ export default function Login() {
               onChange={(event) => setUsername(event.target.value)}
               required
               autoComplete="username"
-              placeholder="EMP123456"
+              placeholder="Username or email"
               aria-label="User ID"
               className="login-input"
             />

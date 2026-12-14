@@ -457,8 +457,30 @@ const updateUser = async (req, res) => {
             });
         }
 
-        const normalizedEmail =
-            typeof email === "string" && email.trim() ? email.trim().toLowerCase() : null;
+        const currentUserResult = await pool.query(
+            `SELECT id, email, username, phone FROM users WHERE id = $1`,
+            [id]
+        );
+
+        if (currentUserResult.rows.length === 0) {
+            return res.status(404).json({
+                success: false,
+                message: "User not found"
+            });
+        }
+
+        const currentUser = currentUserResult.rows[0];
+        const body = req.body || {};
+        const emailProvided = Object.prototype.hasOwnProperty.call(body, "email");
+        const phoneProvided = Object.prototype.hasOwnProperty.call(body, "phone");
+
+        const normalizedEmail = emailProvided
+            ? (typeof email === "string" && email.trim() ? email.trim().toLowerCase() : (currentUser.username ? null : currentUser.email))
+            : currentUser.email;
+
+        const nextPhone = phoneProvided
+            ? (typeof phone === "string" && phone.trim() ? phone.trim() : null)
+            : currentUser.phone;
 
         if (normalizedEmail) {
             const emailCheck = await pool.query(
@@ -487,7 +509,7 @@ const updateUser = async (req, res) => {
             [
                 name.trim(),
                 normalizedEmail,
-                typeof phone === "string" && phone.trim() ? phone.trim() : null,
+                nextPhone,
                 id
             ]
         );

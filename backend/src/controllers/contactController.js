@@ -26,16 +26,19 @@ const createContact = async (req, res) => {
             });
         }
 
-        // If owner is provided, verify user
-        if (owner_id) {
+        const isSalesPerson = String(req.user.role || "").toUpperCase() === "SALES_PERSON";
+        const finalOwnerId = isSalesPerson ? req.user.id : (owner_id || req.user.id);
+
+        // If owner is provided explicitly by non-salesperson, verify user
+        if (!isSalesPerson && owner_id) {
             const ownerCheck = await pool.query(
                 `SELECT u.id
                  FROM users u
                  JOIN roles r ON u.role_id = r.id
                  WHERE u.id = $1
                  AND u.status = 'ACTIVE'
-                 AND r.name IN ('SALES_PERSON', 'SALES_MANAGER')`,
-                [owner_id]
+                 AND r.name IN ('ADMIN', 'SALES_PERSON', 'SALES_MANAGER')`,
+                [finalOwnerId]
             );
 
             if (ownerCheck.rows.length === 0) {
@@ -78,7 +81,7 @@ const createContact = async (req, res) => {
                 state?.trim() || null,
                 country?.trim() || null,
                 notes?.trim() || null,
-                owner_id || null
+                finalOwnerId
             ]
         );
 

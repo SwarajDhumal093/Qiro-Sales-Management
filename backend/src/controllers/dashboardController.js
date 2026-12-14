@@ -43,7 +43,7 @@ const getSalespersonDashboard = async (req, res) => {
     try {
         const userId = req.user.id;
         const now = new Date();
-        const currentMonth = now.getMonth();
+        const currentMonth = now.getMonth() + 1;
         const currentYear = now.getFullYear();
         const days = [7,30,60,90].includes(Number(req.query.period)) ? Number(req.query.period) : null;
         const chartPeriod = days ? (days <= 30 ? "day" : "week") : req.query.period === "monthly" ? "month" : "week";

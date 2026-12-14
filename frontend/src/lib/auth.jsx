@@ -1,6 +1,7 @@
 import { createContext, useContext, useEffect, useState, useCallback } from "react";
 import { Navigate, useLocation } from "react-router-dom";
 import { api, getToken, setSession, clearSession, getStoredUser } from "./api";
+import { invalidate } from "./crm-store";
 
 import { clearLeadLocationConsent } from "./leadLocationConsent";
 
@@ -44,6 +45,7 @@ export function AuthProvider({ children }) {
     const me = res?.data?.user ?? null;
     if (!token) throw new Error("Login failed — no token returned");
     setSession(token, me, remember);
+    invalidate();
     setUser(me);
     return me;
   }, []);
@@ -56,6 +58,7 @@ export function AuthProvider({ children }) {
     }
     clearLeadLocationConsent();
     clearSession();
+    invalidate();
     setUser(null);
   }, []);
 

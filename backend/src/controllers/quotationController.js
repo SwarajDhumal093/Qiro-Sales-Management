@@ -2,6 +2,17 @@ const pool = require("../config/db");
 const nodemailer = require("nodemailer");
 const { computeGstBreakdown } = require("../utils/gst");
 
+const isSalesScoped = (user) =>
+    ["SALES_PERSON", "SALES_MANAGER"].includes(String(user?.role || "").toUpperCase());
+
+const canAccessQuotation = (q, user) => {
+    if (!isSalesScoped(user)) return true;
+    const uid = String(user?.id ?? "");
+    return [q?.assigned_to, q?.created_by, q?.lead_assigned_to].some(
+        (ownerId) => ownerId !== null && ownerId !== undefined && String(ownerId) === uid
+    );
+};
+
 /**
  * Generate sequential Quotation Number in format: Q-YYYY-XXXX (e.g. Q-2026-0026)
  */
@@ -52,6 +63,11 @@ const getQuotations = async (req, res) => {
         `;
         const params = [];
 
+        if (isSalesScoped(req.user)) {
+            params.push(req.user.id);
+            query += ` AND (q.assigned_to = $${params.length} OR q.created_by = $${params.length} OR l.assigned_to = $${params.length})`;
+        }
+
         if (lead_id) {
             params.push(lead_id);
             query += ` AND q.lead_id = $${params.length}`;
@@ -88,6 +104,7 @@ const getQuotationById = async (req, res) => {
                     l.company AS lead_company,
                     l.email AS lead_email,
                     l.phone AS lead_phone,
+                    l.assigned_to AS lead_assigned_to,
                     u.name AS creator_name
              FROM quotations q
              LEFT JOIN leads l ON q.lead_id = l.id
@@ -100,9 +117,15 @@ const getQuotationById = async (req, res) => {
             return res.status(404).json({ success: false, message: "Quotation not found" });
         }
 
+        const quotation = result.rows[0];
+        if (!canAccessQuotation(quotation, req.user)) {
+            return res.status(403).json({ success: false, message: "Quotation access denied" });
+        }
+        delete quotation.lead_assigned_to;
+
         return res.status(200).json({
             success: true,
-            data: result.rows[0]
+            data: quotation
         });
     } catch (error) {
         console.error("getQuotationById error:", error);
@@ -150,6 +173,9 @@ const createQuotation = async (req, res) => {
             return res.status(404).json({ success: false, message: "Selected lead not found" });
         }
         const lead = leadRes.rows[0];
+        if (isSalesScoped(req.user) && String(lead.assigned_to ?? "") !== String(req.user.id)) {
+            return res.status(403).json({ success: false, message: "You can only create quotations for your assigned leads" });
+        }
 
         const fullClientDetails = {
             name: `${lead.first_name || ""} ${lead.last_name || ""}`.trim() || lead.email || "Customer",
@@ -333,13 +359,21 @@ const updateQuotation = async (req, res) => {
             status
         } = req.body;
 
-        const existingRes = await pool.query(`SELECT * FROM quotations WHERE id = $1`, [id]);
+        const existingRes = await pool.query(
+            `SELECT q.*, l.assigned_to AS lead_assigned_to
+             FROM quotations q
+             LEFT JOIN leads l ON q.lead_id = l.id
+             WHERE q.id = $1`,
+            [id]
+        );
         if (existingRes.rows.length === 0) {
             return res.status(404).json({ success: false, message: "Quotation not found" });
         }
         const existing = existingRes.rows[0];
+        if (!canAccessQuotation(existing, req.user)) {
+            return res.status(403).json({ success: false, message: "Quotation access denied" });
+        }
         if (Object.keys(req.body).length === 1 && req.body.status === "SENT") {
-            if (req.user.role === "SALES_PERSON" && ![existing.assigned_to, existing.created_by].some(id => String(id) === String(req.user.id))) return res.status(403).json({success:false,message:"Quotation access denied"});
             const sent = await pool.query(`UPDATE quotations SET status=CASE WHEN status IN ('DRAFT','READY') THEN 'SENT' ELSE status END, sent_at=COALESCE(sent_at,NOW()),updated_at=NOW() WHERE id=$1 RETURNING *`,[id]);
             return res.json({success:true,data:sent.rows[0]});
         }
@@ -473,6 +507,20 @@ const updateQuotation = async (req, res) => {
 const acceptQuotation = async (req, res) => {
     try {
         const { id } = req.params;
+        const existingRes = await pool.query(
+            `SELECT q.*, l.assigned_to AS lead_assigned_to
+             FROM quotations q
+             LEFT JOIN leads l ON q.lead_id = l.id
+             WHERE q.id = $1`,
+            [id]
+        );
+        if (existingRes.rows.length === 0) {
+            return res.status(404).json({ success: false, message: "Quotation not found" });
+        }
+        if (!canAccessQuotation(existingRes.rows[0], req.user)) {
+            return res.status(403).json({ success: false, message: "Quotation access denied" });
+        }
+
         const result = await pool.query(
             `UPDATE quotations
              SET status = 'ACCEPTED', accepted_at = COALESCE(accepted_at, NOW()), updated_at = NOW()
@@ -480,9 +528,6 @@ const acceptQuotation = async (req, res) => {
              RETURNING *`,
             [id]
         );
-        if (result.rows.length === 0) {
-            return res.status(404).json({ success: false, message: "Quotation not found" });
-        }
         await pool.query(
             `UPDATE leads SET amount = $1, updated_at = NOW() WHERE id = $2`,
             [result.rows[0].total_amount, result.rows[0].lead_id]
@@ -524,11 +569,20 @@ const sendQuotationEmail = async (req, res) => {
         const { id } = req.params;
         const { pdf_base64, recipient_email } = req.body;
 
-        const qRes = await pool.query(`SELECT * FROM quotations WHERE id = $1`, [id]);
+        const qRes = await pool.query(
+            `SELECT q.*, l.assigned_to AS lead_assigned_to
+             FROM quotations q
+             LEFT JOIN leads l ON q.lead_id = l.id
+             WHERE q.id = $1`,
+            [id]
+        );
         if (qRes.rows.length === 0) {
             return res.status(404).json({ success: false, message: "Quotation not found" });
         }
         const q = qRes.rows[0];
+        if (!canAccessQuotation(q, req.user)) {
+            return res.status(403).json({ success: false, message: "Quotation access denied" });
+        }
 
         const targetEmail = recipient_email || q.customer_email;
         if (!targetEmail) {

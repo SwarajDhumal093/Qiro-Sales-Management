@@ -124,8 +124,7 @@ const updateOutcome = async (req, res) => {
              SET
                 name = $1,
                 description = $2,
-                is_active = COALESCE($3, is_active),
-                updated_at = CURRENT_TIMESTAMP
+                is_active = COALESCE($3, is_active)
              WHERE id = $4
              RETURNING *`,
             [
@@ -170,8 +169,7 @@ const deactivateOutcome = async (req, res) => {
         const result = await pool.query(
             `UPDATE follow_up_outcomes
              SET
-                is_active = FALSE,
-                updated_at = CURRENT_TIMESTAMP
+                is_active = FALSE
              WHERE id = $1
              RETURNING *`,
             [id]

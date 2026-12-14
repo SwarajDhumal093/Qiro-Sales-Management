@@ -118,7 +118,10 @@ function LeadInfoForm({ open, lead, sources, onClose }) {
       }}
     >
       <div className="grid gap-4 sm:grid-cols-2">
-        <Field label="Full name" required>
+        <Field label="Company name">
+          <Input name="company" defaultValue={lead?.company ?? ""} />
+        </Field>
+        <Field label="Client name" required>
           <Input
             name="full_name"
             required
@@ -128,11 +131,9 @@ function LeadInfoForm({ open, lead, sources, onClose }) {
         <Field label="Email">
           <Input type="email" name="email" defaultValue={lead?.email ?? ""} />
         </Field>
+        <Field label="Mobile number"><Input name="phone" defaultValue={lead?.phone ?? ""} /></Field>
         <Field label="WhatsApp number">
           <Input name="whatsapp" defaultValue={lead?.whatsapp ?? ""} />
-        </Field>
-        <Field label="Company">
-          <Input name="company" defaultValue={lead?.company ?? ""} />
         </Field>
         <Field label="Website">
           <Input name="website" defaultValue={lead?.website ?? ""} />
@@ -145,6 +146,18 @@ function LeadInfoForm({ open, lead, sources, onClose }) {
                 {source.name ?? source.source_name ?? `Source ${source.id}`}
               </option>
             ))}
+          </Select>
+        </Field>
+        <Field label="Status">
+          <Input name="contact_status" defaultValue={lead?.contact_status || "New"} maxLength={120} required />
+        </Field>
+        <Field label="Interest status">
+          <Select name="engagement_status" defaultValue={lead?.engagement_status || "NOT_CONNECTED"} required>
+            {["LEAD_PROGRESS","QUOTED"].includes(lead?.engagement_status) && <option value={lead.engagement_status}>{titleCase(lead.engagement_status)} (previous)</option>}
+            <option value="INTERESTED">Interested</option>
+            <option value="LEAST_INTERESTED">Least Interested</option>
+            <option value="NOT_INTERESTED">Not Interested</option>
+            <option value="NOT_CONNECTED">Not Connected</option>
           </Select>
         </Field>
         <Field label="Middleman name">
@@ -587,7 +600,7 @@ export default function LeadDetail() {
 
   return (
     <AppShell
-      title={name}
+      title={lead.company?.trim() || name}
       actions={
         <>
           <Link to="/leads">
@@ -618,12 +631,13 @@ export default function LeadDetail() {
         }
       >
         <div className="flex flex-wrap items-start gap-6">
-          <Avatar initials={initialsOf(name)} className="size-14 text-base" />
+          <Avatar initials={initialsOf(lead.company?.trim() || name)} className="size-14 text-base" />
           <dl className="grid flex-1 gap-x-8 gap-y-4 sm:grid-cols-2 lg:grid-cols-3">
             {[
+              { label: "Company name", value: lead.company || "—", icon: Building2 },
+              { label: "Client name", value: name, icon: User2 },
               { label: "Email", value: lead.email || "—", icon: Mail },
               { label: "WhatsApp", value: lead.whatsapp || "—", icon: Phone },
-              { label: "Company", value: lead.company || "—", icon: Building2 },
               { label: "Website", value: lead.website || "—", icon: Globe },
               { label: "Source", value: lead.source || "Direct", icon: Globe },
               { label: "Middleman", value: lead.middleman_name || "—", icon: User2 },

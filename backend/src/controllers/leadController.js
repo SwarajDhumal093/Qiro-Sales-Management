@@ -1,6 +1,6 @@
 const pool = require("../config/db");
 const { prepareLeadLocations } = require("../services/leadLocation");
-const ENGAGEMENT_STATUSES = ["LEAD_PROGRESS", "QUOTED", "INTERESTED", "LEAST_INTERESTED", "NOT_INTERESTED"];
+const ENGAGEMENT_STATUSES = ["LEAD_PROGRESS", "QUOTED", "INTERESTED", "LEAST_INTERESTED", "NOT_INTERESTED", "NOT_CONNECTED"];
 const LEAD_TEMPERATURES = ["HOT", "WARM", "COLD"];
 const isSelfAssignedRole = (role) =>
     ["SALES_PERSON", "SALES_MANAGER"].includes(String(role ?? "").toUpperCase());

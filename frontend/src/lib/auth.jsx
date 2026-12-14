@@ -2,6 +2,8 @@ import { createContext, useContext, useEffect, useState, useCallback } from "rea
 import { Navigate, useLocation } from "react-router-dom";
 import { api, getToken, setSession, clearSession, getStoredUser } from "./api";
 
+import { clearLeadLocationConsent } from "./leadLocationConsent";
+
 const AuthContext = createContext(null);
 
 export function AuthProvider({ children }) {
@@ -26,6 +28,7 @@ export function AuthProvider({ children }) {
       })
       .catch(() => {
         if (!alive) return;
+        clearLeadLocationConsent();
         clearSession();
         setUser(null);
       })
@@ -51,6 +54,7 @@ export function AuthProvider({ children }) {
     } catch {
       /* ignore */
     }
+    clearLeadLocationConsent();
     clearSession();
     setUser(null);
   }, []);

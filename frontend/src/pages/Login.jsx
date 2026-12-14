@@ -2,6 +2,7 @@ import { useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { Eye, EyeOff } from "lucide-react";
 import { useAuth } from "../lib/auth";
+import { enableLeadLocationAtLogin } from "../lib/leadLocationConsent";
 
 function BrandMark({ className = "" }) {
   return (
@@ -41,7 +42,8 @@ export default function Login() {
     setError("");
     setBusy(true);
     try {
-      await login(username.trim(), password, rememberMe);
+      const user = await login(username.trim(), password, rememberMe);
+      await enableLeadLocationAtLogin(user, true);
       navigate(location.state?.from ?? "/", { replace: true });
     } catch (err) {
       setError(err.message || "Unable to sign in");
@@ -104,7 +106,7 @@ export default function Login() {
         <div className="login-form-container">
           <header className="login-form-heading">
             <h1>Log in</h1>
-            <p>Please fill in your credentials to login.</p>
+
           </header>
 
           <form className="login-form" onSubmit={onSubmit}>
@@ -159,9 +161,6 @@ export default function Login() {
               {busy ? "Logging in..." : "Log in"}
             </button>
 
-            <p className="login-security-note">
-              *Do not share your login credentials with anyone.
-            </p>
           </form>
         </div>
       </section>

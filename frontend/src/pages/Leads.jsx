@@ -29,6 +29,7 @@ import { BulkBar, SelectTd, SelectTh, useSelection } from "../components/crm/bul
 import { crud, useLeads, useLookups } from "../lib/crm-store";
 import { useAuth } from "../lib/auth";
 import InsertLeads from "./InsertLeads";
+import {captureLeadOnSave} from "../lib/leadLocationConsent";
 import { LeadLocationFields, readLocationFields } from "../components/crm/LeadLocationFields";
 
 const NEW_LEAD_STATUSES = [
@@ -84,8 +85,16 @@ export function LeadForm({ open, mode, lead, users, sources, defaultStatus, curr
     }
     if (body.source_id) body.source_id = Number(body.source_id);
     if (body.assigned_to) body.assigned_to = Number(body.assigned_to);
-    if (mode === "edit") await crud.leads.update(lead.id, body);
-    else await crud.leads.create(body);
+    if (mode === "edit") {
+      const stage = body.status;
+      await crud.leads.update(lead.id, body);
+      if (stage && stage !== raw.status) await crud.leads.setStatus(lead.id, stage);
+    }
+    else {
+      const location = await captureLeadOnSave(currentUser);
+      if (location) body.salesperson_location = location;
+      await crud.leads.create(body);
+    }
   };
 
   return (
@@ -99,22 +108,22 @@ export function LeadForm({ open, mode, lead, users, sources, defaultStatus, curr
       onSubmit={submit}
     >
       <div className="grid gap-4 sm:grid-cols-2">
-        <Field label="Full name" required>
+        <Field label="Company name">
+          <Input name="company" defaultValue={raw.company ?? ""} autoFocus />
+        </Field>
+        <Field label="Client name" required>
           <Input
             name="full_name"
             defaultValue={[raw.first_name, raw.last_name].filter(Boolean).join(" ")}
             required
-            autoFocus
           />
         </Field>
         <Field label="Email">
           <Input type="email" name="email" defaultValue={raw.email ?? ""} />
         </Field>
+        {mode === "edit" && <Field label="Mobile number"><Input name="phone" defaultValue={raw.phone ?? ""} /></Field>}
         <Field label="WhatsApp number">
           <Input name="whatsapp" defaultValue={raw.whatsapp ?? ""} />
-        </Field>
-        <Field label="Company name">
-          <Input name="company" defaultValue={raw.company ?? ""} />
         </Field>
         <Field label="Website">
           <Input name="website" defaultValue={raw.website ?? ""} />
@@ -158,10 +167,11 @@ export function LeadForm({ open, mode, lead, users, sources, defaultStatus, curr
         <Field label="Interest status">
           <Select name="engagement_status" defaultValue={raw.engagement_status ?? ""} required>
             <option value="" disabled>Select interest status</option>
-            {mode === "edit" && ["LEAD_PROGRESS", "QUOTED"].includes(raw.engagement_status) && <option value={raw.engagement_status} disabled>Previous status — select a new value</option>}
+            {mode === "edit" && ["LEAD_PROGRESS", "QUOTED"].includes(raw.engagement_status) && <option value={raw.engagement_status}>Previous status</option>}
             <option value="INTERESTED">Interested</option>
             <option value="LEAST_INTERESTED">Least Interested</option>
             <option value="NOT_INTERESTED">Not Interested</option>
+            <option value="NOT_CONNECTED">Not Connected</option>
           </Select>
         </Field>
         {mode === "create" && isAdmin ? (
@@ -176,7 +186,7 @@ export function LeadForm({ open, mode, lead, users, sources, defaultStatus, curr
             </Select>
           </Field>
         ) : null}
-        {open && <LeadLocationFields key={`${mode}-${lead?.id ?? "new"}`} value={raw.client_location} edit={mode==="edit"} employee={["SALES_PERSON","SALES_MANAGER"].includes(String(currentUser?.role).toUpperCase())}/>}
+        {open && <LeadLocationFields key={`${mode}-${lead?.id ?? "new"}`} value={raw.client_location} currentUser={currentUser} edit={mode==="edit"} employee={["SALES_PERSON","SALES_MANAGER"].includes(String(currentUser?.role).toUpperCase())}/>}
         <Field label="First call discussion" className="sm:col-span-2">
           <Textarea
             name="first_call_notes"
@@ -320,7 +330,7 @@ export default function Leads() {
         <SearchField
           value={query}
           onChange={setQuery}
-          placeholder="Search name, company, email…"
+          placeholder="Search company, client, email…"
           className="ml-auto w-full sm:w-72"
         />
         <GhostButton onClick={() => { setQuery(""); setPill(filters[0]); staff.reset(); }}>
@@ -373,11 +383,13 @@ export default function Leads() {
                 <SelectTd checked={sel.isSelected(l.id)} onChange={() => sel.toggle(l.id)} />
                 <Td>
                   <div className="flex items-center gap-3">
-                    <Avatar initials={initialsOf(l.name)} />
+                    <Avatar initials={initialsOf(l.company && l.company !== "—" ? l.company : l.name)} />
                     <div>
-                      <p className="font-semibold text-primary hover:underline">{l.name}</p>
+                      <p className="font-semibold text-primary hover:underline">
+                        {l.company && l.company !== "—" ? l.company : l.name}
+                      </p>
                       <p className="text-xs text-muted-foreground">
-                        {l.company} · {l.raw?.client_location?.city || l.city}
+                        {[l.company && l.company !== "—" && l.name !== l.company ? l.name : null, l.raw?.client_location?.city || l.city].filter(v => v && v !== "—").join(" · ")}
                       </p>
                     </div>
                   </div>

@@ -286,8 +286,8 @@ export default function Reports() {
         "Invoices",
         repInvoices.length
           ? repInvoices.map(
-              (s) => `${s.id} · ${s.customer} · Billed: ${currency(s.amount)} · Paid: ${currency(s.amountPaid)} · Status: ${s.status}`
-            )
+            (s) => `${s.id} · ${s.customer} · Billed: ${currency(s.amount)} · Paid: ${currency(s.amountPaid)} · Status: ${s.status}`
+          )
           : ["No invoices recorded."]
       );
       doc.save(`salesperson-report-${singleRep.name.toLowerCase().replace(/\s+/g, "-")}.pdf`);
@@ -320,7 +320,7 @@ export default function Reports() {
       revenueTrend.map((item) => `${item.month}: ${item.won}`)
     );
     section("Leads by source", sourceSplit.map((item) => `${item.source}: ${item.value} leads`));
-    section("Leads by step", stageFunnel.map((item) => `${item.stage}: ${item.count} leads`));
+    section("Leads by stage", stageFunnel.map((item) => `${item.stage}: ${item.count} leads`));
 
     doc.save(`qiro-crm-report-${new Date().toISOString().slice(0, 10)}.pdf`);
   };
@@ -434,62 +434,62 @@ export default function Reports() {
 
       {/* Individual Salesperson Report Table */}
       {(reportSection === "all" || reportSection === "salesperson") && (
-      <Panel title="Individual Salesperson Report" bodyClassName="p-0">
-        <TableShell>
-          <thead>
-            <tr>
-              <Th>Salesperson</Th>
-              <Th className="text-right">Leads</Th>
-              <Th className="text-right">Quotes Sent</Th>
-              <Th className="text-right">Closed Deals</Th>
-              <Th className="text-right">Target Sales</Th>
-              <Th className="text-right">Incentive %</Th>
-              <Th className="text-right">Revenue Collected</Th>
-              <Th className="text-right">Pending</Th>
-              <Th className="text-right">PDF</Th>
-            </tr>
-          </thead>
-          <tbody>
-            {individualReports.length === 0 ? (
-              <EmptyRow colSpan={9} message="No salesperson data available." />
-            ) : (
-              individualReports.map((rep) => (
-                <tr key={rep.id} className="transition-colors hover:bg-muted/50">
-                  <Td>
-                    <div className="flex items-center gap-2.5">
-                      <Avatar initials={initialsOf(rep.name)} />
-                      <span className="font-semibold text-[#0F172A]">{rep.name}</span>
-                    </div>
-                  </Td>
-                  <Td className="numeric text-right font-semibold">{rep.leadsCount}</Td>
-                  <Td className="numeric text-right">{rep.quotesSent}</Td>
-                  <Td className="numeric text-right font-semibold text-[#18476C]">{rep.closedDeals}</Td>
-                  <Td className="numeric text-right">
-                    <div>
-                      <p className="font-semibold">{currency(rep.targetAmount)}</p>
-                      <p className="text-[11px] text-muted-foreground">{rep.completion}% achieved</p>
-                    </div>
-                  </Td>
-                  <Td className="numeric text-right">
-                    <Chip tone="info">{rep.incentivePercent}%</Chip>
-                  </Td>
-                  <Td className="numeric text-right font-bold text-emerald-700">{currency(rep.collectedRevenue)}</Td>
-                  <Td className="numeric text-right font-semibold text-amber-700">{currency(rep.pendingRevenue)}</Td>
-                  <Td className="text-right">
-                    <button
-                      type="button"
-                      onClick={() => downloadReport(rep)}
-                      className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-border bg-white px-2.5 text-xs font-semibold text-[#18476C] hover:bg-muted"
-                    >
-                      <Download className="size-3.5" /> Report
-                    </button>
-                  </Td>
-                </tr>
-              ))
-            )}
-          </tbody>
-        </TableShell>
-      </Panel>
+        <Panel title="Individual Salesperson Report" bodyClassName="p-0">
+          <TableShell>
+            <thead>
+              <tr>
+                <Th>Salesperson</Th>
+                <Th className="text-right">Leads</Th>
+                <Th className="text-right">Quotes Sent</Th>
+                <Th className="text-right">Closed Deals</Th>
+                <Th className="text-right">Target Sales</Th>
+                <Th className="text-right">Incentive %</Th>
+                <Th className="text-right">Revenue Collected</Th>
+                <Th className="text-right">Pending</Th>
+                <Th className="text-right">PDF</Th>
+              </tr>
+            </thead>
+            <tbody>
+              {individualReports.length === 0 ? (
+                <EmptyRow colSpan={9} message="No salesperson data available." />
+              ) : (
+                individualReports.map((rep) => (
+                  <tr key={rep.id} className="transition-colors hover:bg-muted/50">
+                    <Td>
+                      <div className="flex items-center gap-2.5">
+                        <Avatar initials={initialsOf(rep.name)} />
+                        <span className="font-semibold text-[#0F172A]">{rep.name}</span>
+                      </div>
+                    </Td>
+                    <Td className="numeric text-right font-semibold">{rep.leadsCount}</Td>
+                    <Td className="numeric text-right">{rep.quotesSent}</Td>
+                    <Td className="numeric text-right font-semibold text-[#18476C]">{rep.closedDeals}</Td>
+                    <Td className="numeric text-right">
+                      <div>
+                        <p className="font-semibold">{currency(rep.targetAmount)}</p>
+                        <p className="text-[11px] text-muted-foreground">{rep.completion}% achieved</p>
+                      </div>
+                    </Td>
+                    <Td className="numeric text-right">
+                      <Chip tone="info">{rep.incentivePercent}%</Chip>
+                    </Td>
+                    <Td className="numeric text-right font-bold text-emerald-700">{currency(rep.collectedRevenue)}</Td>
+                    <Td className="numeric text-right font-semibold text-amber-700">{currency(rep.pendingRevenue)}</Td>
+                    <Td className="text-right">
+                      <button
+                        type="button"
+                        onClick={() => downloadReport(rep)}
+                        className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-border bg-white px-2.5 text-xs font-semibold text-[#18476C] hover:bg-muted"
+                      >
+                        <Download className="size-3.5" /> Report
+                      </button>
+                    </Td>
+                  </tr>
+                ))
+              )}
+            </tbody>
+          </TableShell>
+        </Panel>
       )}
 
       <div className="grid gap-6 xl:grid-cols-[1.4fr_1fr]">
@@ -553,7 +553,7 @@ export default function Reports() {
           </div>
         </Panel>
 
-        <Panel title="Leads by step">
+        <Panel title="Leads by stage">
           <ul className="space-y-3.5">
             {stageFunnel.map((s, i) => {
               const prev = stageFunnel[i - 1];
@@ -575,47 +575,47 @@ export default function Reports() {
       </div>
 
       {(reportSection === "all" || reportSection === "revenue") && (
-      <Panel title="Invoice Revenue Ledger" bodyClassName="p-0">
-        <TableShell>
-          <thead>
-            <tr>
-              <Th>Invoice #</Th>
-              <Th>Client</Th>
-              <Th>Salesperson</Th>
-              <Th className="text-right">Total Billed</Th>
-              <Th className="text-right">Collected</Th>
-              <Th className="text-right">Balance</Th>
-              <Th>Status</Th>
-              <Th>Date</Th>
-            </tr>
-          </thead>
-          <tbody>
-            {sales.length === 0 ? (
-              <EmptyRow colSpan={8} message="No invoices found for the selected filter." />
-            ) : (
-              sales.map((s) => (
-                <tr key={s.id} className="transition-colors hover:bg-muted/50">
-                  <Td className="numeric font-semibold text-[#18476C]">{s.id}</Td>
-                  <Td>
-                    <p className="font-semibold">{s.customer}</p>
-                    {s.company && <p className="text-xs text-muted-foreground">{s.company}</p>}
-                  </Td>
-                  <Td className="text-sm">{s.owner}</Td>
-                  <Td className="numeric text-right font-semibold">{currency(s.amount)}</Td>
-                  <Td className="numeric text-right font-semibold text-emerald-700">{currency(s.amountPaid)}</Td>
-                  <Td className="numeric text-right font-semibold text-amber-700">{currency(s.balanceDue)}</Td>
-                  <Td>
-                    <Chip tone={s.status === "Paid" ? "success" : s.status === "Partial" ? "warning" : "muted"} dot>
-                      {s.status}
-                    </Chip>
-                  </Td>
-                  <Td className="text-xs text-muted-foreground">{s.date}</Td>
-                </tr>
-              ))
-            )}
-          </tbody>
-        </TableShell>
-      </Panel>
+        <Panel title="Invoice Revenue Ledger" bodyClassName="p-0">
+          <TableShell>
+            <thead>
+              <tr>
+                <Th>Invoice #</Th>
+                <Th>Client</Th>
+                <Th>Salesperson</Th>
+                <Th className="text-right">Total Billed</Th>
+                <Th className="text-right">Collected</Th>
+                <Th className="text-right">Balance</Th>
+                <Th>Status</Th>
+                <Th>Date</Th>
+              </tr>
+            </thead>
+            <tbody>
+              {sales.length === 0 ? (
+                <EmptyRow colSpan={8} message="No invoices found for the selected filter." />
+              ) : (
+                sales.map((s) => (
+                  <tr key={s.id} className="transition-colors hover:bg-muted/50">
+                    <Td className="numeric font-semibold text-[#18476C]">{s.id}</Td>
+                    <Td>
+                      <p className="font-semibold">{s.customer}</p>
+                      {s.company && <p className="text-xs text-muted-foreground">{s.company}</p>}
+                    </Td>
+                    <Td className="text-sm">{s.owner}</Td>
+                    <Td className="numeric text-right font-semibold">{currency(s.amount)}</Td>
+                    <Td className="numeric text-right font-semibold text-emerald-700">{currency(s.amountPaid)}</Td>
+                    <Td className="numeric text-right font-semibold text-amber-700">{currency(s.balanceDue)}</Td>
+                    <Td>
+                      <Chip tone={s.status === "Paid" ? "success" : s.status === "Partial" ? "warning" : "muted"} dot>
+                        {s.status}
+                      </Chip>
+                    </Td>
+                    <Td className="text-xs text-muted-foreground">{s.date}</Td>
+                  </tr>
+                ))
+              )}
+            </tbody>
+          </TableShell>
+        </Panel>
       )}
     </AppShell>
   );

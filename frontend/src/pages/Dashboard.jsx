@@ -730,7 +730,7 @@ function AdminDashboard({
           )}
         </Panel>
 
-        <Panel title="Leads by step">
+        <Panel title="Leads by stage">
           {leadStages.length > 0 ? (
             <div className="h-[220px] w-full">
               <ResponsiveContainer width="100%" height="100%">
@@ -947,7 +947,7 @@ export default function Dashboard() {
       </div>
 
       <div className="grid gap-6 xl:grid-cols-[1fr_1fr_1fr]">
-        <Panel title="Leads by step">
+        <Panel title="Leads by stage">
           <ul className="space-y-3">
             {stageFunnel.map((s) => <li key={s.stage}>
               <div className="flex items-baseline justify-between text-sm">

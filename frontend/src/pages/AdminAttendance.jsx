@@ -1,8 +1,10 @@
-import { useEffect, useMemo, useState } from "react";
+import { Fragment, useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { Search, ChevronDown, RefreshCw } from "lucide-react";
 import { api } from "../lib/api";
 import { AppShell, TableShell, Th, Td } from "../components/crm/AppShell";
+import { Avatar, Chip, initialsOf } from "../components/crm/ui-bits";
+import { EmptyRow } from "../components/crm/form";
 import "./admin-attendance.css";
 
 const dateKey = value => new Intl.DateTimeFormat("sv-SE", {timeZone:"Asia/Kolkata",year:"numeric",month:"2-digit",day:"2-digit"}).format(new Date(value));
@@ -16,8 +18,14 @@ const duration = row => {
 const matches = (row,id) => String(row.user_id) === String(id);
 const overlap = (l,date) => l.start_date <= date && l.end_date >= date;
 const sessionOn = (r,date) => dateKey(r.checked_in_at)<=date && (!r.checked_out_at ? date<=today() : dateKey(r.checked_out_at)>=date);
-const badgeTone = label => ["Checked in","Approved","Active"].includes(label)?"green":["On leave","Pending","Leave pending"].includes(label)?"amber":["Rejected","Inactive","Suspended"].includes(label)?"red":"slate";
-function Badge({label}) {return <span className={`aa-badge aa-${badgeTone(label)}`}>{label}</span>;}
+const chipTone = (label) =>
+  ["Checked in", "Approved", "Active", "Completed"].includes(label)
+    ? "success"
+    : ["On leave", "Pending", "Leave pending"].includes(label)
+      ? "warning"
+      : ["Rejected", "Inactive", "Suspended"].includes(label)
+        ? "danger"
+        : "muted";
 const title = value => String(value || "Unknown").toLowerCase().replace(/_/g," ").replace(/^./,c=>c.toUpperCase());
 
 export default function AdminAttendance(){
@@ -90,22 +98,196 @@ export default function AdminAttendance(){
     </section>
     {error&&<p role="alert" className="text-sm text-destructive">{error}</p>}
     <div className="aa-summary"><span>{busy?"Loading attendance…":`${visible.length} of ${people.length} salespeople`}</span><span>Status as of {referenceDate} · {date?"Selected date":"All history"} · IST</span></div>
-    {!busy&&!error&&!visible.length&&<div className="aa-card aa-empty">No salespeople match the selected filters.</div>}
-    {!busy&&visible.map(p=>{
-      const latest=p.dayRows[0],open=!!expanded[p.id],accountStatus=title(p.accountStatus);
-      return <article className="aa-card" key={p.id}>
-        <div className="aa-card-row">
-          <div className="aa-person"><strong>{p.name}</strong><Badge label={accountStatus}/><Badge label={p.status}/>{p.onLeave&&p.status!=="On leave"&&<Badge label="On leave"/>}<span className="aa-meta">{p.leaves.length} leave record{p.leaves.length===1?"":"s"}</span></div>
-          <div className="aa-times"><span>Check in <b>{stamp(latest?.checked_in_at)}</b></span><span>Check out <b>{stamp(latest?.checked_out_at)}</b></span></div>
-          <button className="aa-button aa-details" aria-expanded={open} aria-controls={`aa-detail-${p.id}`} onClick={()=>setExpanded(old=>({...old,[p.id]:!open}))}>{open?"Hide details":"Show details"} <ChevronDown size={16} style={{transform:open?"rotate(180deg)":"none"}}/></button>
-        </div>
-        {open&&<div id={`aa-detail-${p.id}`} className="aa-detail">
-          <h3>Attendance history</h3>
-          <TableShell><thead><tr><Th>Check in</Th><Th>Check out</Th><Th>Working duration</Th><Th>Status</Th></tr></thead><tbody>{p.rows.map(r=><tr key={r.id}><Td>{stamp(r.checked_in_at)}</Td><Td>{stamp(r.checked_out_at)}</Td><Td>{duration(r)}</Td><Td><Badge label={r.checked_out_at?"Completed":"Checked in"}/></Td></tr>)}{!p.rows.length&&<tr><Td colSpan={4}>No recorded attendance for this selection.</Td></tr>}</tbody></TableShell>
-          <h3>Leave history</h3>
-          <TableShell><thead><tr><Th>Start date</Th><Th>End date</Th><Th>Type</Th><Th>Days</Th><Th>Reason</Th><Th>Status</Th><Th>Action</Th></tr></thead><tbody>{p.leaves.filter(l=>!leaveStatus||l.status===leaveStatus).map(l=><tr key={l.id}><Td>{l.start_date}</Td><Td>{l.end_date}</Td><Td>{title(l.leave_type)}</Td><Td>{l.days}</Td><Td>{l.reason||"—"}</Td><Td><Badge label={title(l.status)}/></Td><Td>{l.status==="PENDING"?<div className="aa-actions"><button className="aa-button aa-approve" disabled={reviewing!==null||busy} onClick={()=>review(l.id,"APPROVED")}>Approve</button><button className="aa-button aa-reject" disabled={reviewing!==null||busy} onClick={()=>review(l.id,"REJECTED")}>Reject</button></div>:"Reviewed"}</Td></tr>)}{!p.leaves.length&&<tr><Td colSpan={7}>No leave records for this selection.</Td></tr>}</tbody></TableShell>
-        </div>}
-      </article>;
-    })}
+    <TableShell>
+      <thead>
+        <tr>
+          <Th>Salesperson</Th>
+          <Th>Account</Th>
+          <Th>Attendance</Th>
+          <Th>Leave records</Th>
+          <Th>Check in</Th>
+          <Th>Check out</Th>
+          <Th className="text-right">Details</Th>
+        </tr>
+      </thead>
+      <tbody>
+        {busy || !visible.length ? (
+          <EmptyRow
+            colSpan={7}
+            message={
+              busy
+                ? "Loading attendance…"
+                : error
+                  ? "Unable to load attendance."
+                  : "No salespeople match the selected filters."
+            }
+          />
+        ) : (
+          visible.map((p) => {
+            const latest = p.dayRows[0];
+            const open = !!expanded[p.id];
+            const accountStatus = title(p.accountStatus);
+            const filteredLeaves = p.leaves.filter((l) => !leaveStatus || l.status === leaveStatus);
+            const toggle = () => setExpanded((old) => ({ ...old, [p.id]: !open }));
+            return (
+              <Fragment key={p.id}>
+                <tr
+                  onClick={toggle}
+                  className="cursor-pointer transition-colors hover:bg-muted/50"
+                >
+                  <Td>
+                    <div className="flex items-center gap-3">
+                      <Avatar initials={initialsOf(p.name)} />
+                      <div>
+                        <p className="font-semibold text-primary">{p.name}</p>
+                        {(p.email || p.username) ? (
+                          <p className="text-xs text-muted-foreground">{p.email || p.username}</p>
+                        ) : null}
+                      </div>
+                    </div>
+                  </Td>
+                  <Td>
+                    <Chip tone={chipTone(accountStatus)} dot>
+                      {accountStatus}
+                    </Chip>
+                  </Td>
+                  <Td>
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <Chip tone={chipTone(p.status)} dot>
+                        {p.status}
+                      </Chip>
+                      {p.onLeave && p.status !== "On leave" ? (
+                        <Chip tone="warning" dot>
+                          On leave
+                        </Chip>
+                      ) : null}
+                    </div>
+                  </Td>
+                  <Td className="text-xs font-medium text-muted-foreground whitespace-nowrap">
+                    {p.leaves.length} leave record{p.leaves.length === 1 ? "" : "s"}
+                  </Td>
+                  <Td className="whitespace-nowrap text-xs font-medium tabular-nums text-foreground">
+                    {stamp(latest?.checked_in_at)}
+                  </Td>
+                  <Td className="whitespace-nowrap text-xs font-medium tabular-nums text-foreground">
+                    {stamp(latest?.checked_out_at)}
+                  </Td>
+                  <Td className="text-right" onClick={(e) => e.stopPropagation()}>
+                    <button
+                      type="button"
+                      className="aa-button aa-details ml-auto"
+                      aria-expanded={open}
+                      aria-controls={`aa-detail-${p.id}`}
+                      onClick={toggle}
+                    >
+                      {open ? "Hide details" : "Show details"}
+                      <ChevronDown
+                        size={16}
+                        className="transition-transform duration-150"
+                        style={{ transform: open ? "rotate(180deg)" : "none" }}
+                      />
+                    </button>
+                  </Td>
+                </tr>
+                {open ? (
+                  <tr id={`aa-detail-${p.id}`} className="aa-detail-row">
+                    <Td colSpan={7} className="bg-slate-50/90 p-5">
+                      <div className="aa-detail-inline">
+                        <h3>Attendance history</h3>
+                        <TableShell>
+                          <thead>
+                            <tr>
+                              <Th>Check in</Th>
+                              <Th>Check out</Th>
+                              <Th>Working duration</Th>
+                              <Th>Status</Th>
+                            </tr>
+                          </thead>
+                          <tbody>
+                            {p.rows.map((r) => (
+                              <tr key={r.id}>
+                                <Td className="whitespace-nowrap text-xs tabular-nums">{stamp(r.checked_in_at)}</Td>
+                                <Td className="whitespace-nowrap text-xs tabular-nums">{stamp(r.checked_out_at)}</Td>
+                                <Td className="text-xs font-medium">{duration(r)}</Td>
+                                <Td>
+                                  <Chip tone={chipTone(r.checked_out_at ? "Completed" : "Checked in")} dot>
+                                    {r.checked_out_at ? "Completed" : "Checked in"}
+                                  </Chip>
+                                </Td>
+                              </tr>
+                            ))}
+                            {!p.rows.length ? (
+                              <EmptyRow colSpan={4} message="No recorded attendance for this selection." />
+                            ) : null}
+                          </tbody>
+                        </TableShell>
+
+                        <h3>Leave history</h3>
+                        <TableShell>
+                          <thead>
+                            <tr>
+                              <Th>Start date</Th>
+                              <Th>End date</Th>
+                              <Th>Type</Th>
+                              <Th>Days</Th>
+                              <Th>Reason</Th>
+                              <Th>Status</Th>
+                              <Th>Action</Th>
+                            </tr>
+                          </thead>
+                          <tbody>
+                            {filteredLeaves.map((l) => (
+                              <tr key={l.id}>
+                                <Td className="whitespace-nowrap text-xs tabular-nums">{l.start_date}</Td>
+                                <Td className="whitespace-nowrap text-xs tabular-nums">{l.end_date}</Td>
+                                <Td className="text-xs font-medium">{title(l.leave_type)}</Td>
+                                <Td className="text-xs font-medium tabular-nums">{l.days}</Td>
+                                <Td className="text-xs text-muted-foreground">{l.reason || "—"}</Td>
+                                <Td>
+                                  <Chip tone={chipTone(title(l.status))} dot>
+                                    {title(l.status)}
+                                  </Chip>
+                                </Td>
+                                <Td>
+                                  {l.status === "PENDING" ? (
+                                    <div className="aa-actions">
+                                      <button
+                                        type="button"
+                                        className="aa-button aa-approve"
+                                        disabled={reviewing !== null || busy}
+                                        onClick={() => review(l.id, "APPROVED")}
+                                      >
+                                        Approve
+                                      </button>
+                                      <button
+                                        type="button"
+                                        className="aa-button aa-reject"
+                                        disabled={reviewing !== null || busy}
+                                        onClick={() => review(l.id, "REJECTED")}
+                                      >
+                                        Reject
+                                      </button>
+                                    </div>
+                                  ) : (
+                                    <span className="text-xs text-muted-foreground">Reviewed</span>
+                                  )}
+                                </Td>
+                              </tr>
+                            ))}
+                            {!filteredLeaves.length ? (
+                              <EmptyRow colSpan={7} message="No leave records for this selection." />
+                            ) : null}
+                          </tbody>
+                        </TableShell>
+                      </div>
+                    </Td>
+                  </tr>
+                ) : null}
+              </Fragment>
+            );
+          })
+        )}
+      </tbody>
+    </TableShell>
   </AppShell>;
 }

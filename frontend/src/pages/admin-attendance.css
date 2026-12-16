@@ -22,9 +22,10 @@
 .aa-meta,.aa-times {font-size:12px;color:#718397;}
 .aa-times {display:flex;gap:18px;flex-wrap:wrap;}
 .aa-times b {display:block;color:#31485e;font-weight:600;}
-.aa-detail {border-top:1px solid #dbe3eb;padding:18px 20px;background:#f8fafc;display:grid;gap:12px;}
-.aa-detail h3 {font-size:14px;font-weight:750;color:#18476c;}
-.aa-detail h3:not(:first-child) {margin-top:8px;}
+.aa-detail-inline {display:grid;gap:12px;}
+.aa-detail-inline h3 {font-size:14px;font-weight:750;color:#18476c;}
+.aa-detail-inline h3:not(:first-child) {margin-top:8px;}
+.admin-workspace table tbody tr.aa-detail-row:hover {background-color:transparent;}
 .aa-actions {display:flex;gap:6px;flex-wrap:wrap;}
 .aa-approve {color:#087b57;background:#e7f8ef;}
 .aa-reject {color:#a32b32;background:#fff0f0;}

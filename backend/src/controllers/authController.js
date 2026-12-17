@@ -141,6 +141,7 @@ const login = async (req, res) => {
                 u.password_hash,
                 u.status,
                 u.token_version,
+                u.created_at,
                 r.name AS role
              FROM users u
              JOIN roles r ON u.role_id = r.id
@@ -214,7 +215,9 @@ const login = async (req, res) => {
                     username: user.username,
                     phone: user.phone,
                     role: user.role,
-                    status: user.status
+                    status: user.status,
+                    createdAt: user.created_at,
+                    created_at: user.created_at
                 }
             }
         });
@@ -263,7 +266,7 @@ const updateProfile = async (req, res) => {
                  email = $2,
                  updated_at = CURRENT_TIMESTAMP
              WHERE id = $3
-             RETURNING id, name, email, status`,
+             RETURNING id, name, email, status, created_at`,
             [
                 name.trim(),
                 normalizedEmail,

@@ -35,6 +35,7 @@ const authenticate = async (req, res, next) => {
                 u.phone,
                 u.status,
                 u.token_version,
+                u.created_at,
                 r.name AS role
              FROM users u
              JOIN roles r ON u.role_id = r.id
@@ -72,7 +73,9 @@ const authenticate = async (req, res, next) => {
             username: user.username,
             phone: user.phone,
             role: user.role,
-            status: user.status
+            status: user.status,
+            createdAt: user.created_at,
+            created_at: user.created_at
         };
 
         next();

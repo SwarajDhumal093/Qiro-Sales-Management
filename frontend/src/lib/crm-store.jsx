@@ -315,6 +315,11 @@ const mapSales = (res) =>
     company: s.lead_company || "",
     amount: num(s.final_amount ?? s.sale_amount),
     amountPaid: num(s.amount_paid),
+    advanceCredit: num(s.advance_credit),
+    totalCollected: ["CANCELLED", "REFUNDED"].includes(String(s.payment_status ?? "").toUpperCase())
+      ? 0
+      : num(s.amount_paid) + num(s.advance_credit),
+    totalBilled: num(s.final_amount ?? s.sale_amount) + num(s.advance_credit),
     balanceDue: num(s.balance_due ?? Math.max(Number(s.final_amount ?? 0) - Number(s.amount_paid ?? 0), 0)),
     date: dateLabel(s.sale_date || s.created_at),
     status: titleCase(

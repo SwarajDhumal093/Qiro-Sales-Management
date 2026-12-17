@@ -28,6 +28,7 @@ import {
   GitBranch,
   MessageCircle,
   Activity as ActivityIcon,
+  CalendarDays,
   Users,
   ClipboardList,
   Briefcase,
@@ -35,7 +36,7 @@ import {
 } from "lucide-react";
 import { AppShell } from "../components/crm/AppShell";
 import { SalespersonFilter } from "../components/crm/SalespersonFilter";
-import { Chip, Panel, StatCard, stageTone, statusTone, Avatar, initialsOf } from "../components/crm/ui-bits";
+import { Chip, Panel, StatCard, leadTemperature, stageTone, statusTone, Avatar, initialsOf } from "../components/crm/ui-bits";
 import { currency } from "../lib/crm-data";
 import { useAgenda, useActivities, useDashboard, useSalespersonDashboard, useUsers } from "../lib/crm-store";
 import { filterBySalesperson, getSalespeople } from "../lib/salespeople";
@@ -61,6 +62,48 @@ const temperatureColors = {
   Cold: "color-mix(in oklab, var(--color-primary) 56%, white)"
 };
 
+const boundsForPeriod = (days) => {
+  const end = new Date();
+  end.setHours(23, 59, 59, 999);
+  const start = new Date(end);
+  start.setHours(0, 0, 0, 0);
+  start.setDate(start.getDate() - days + 1);
+  return { start, end };
+};
+
+const inPeriodRange = (value, bounds) => {
+  if (!value) return false;
+  const date = new Date(value);
+  return !Number.isNaN(date.getTime()) && date >= bounds.start && date <= bounds.end;
+};
+
+function useChartPeriod(globalPeriod) {
+  const [period, setPeriod] = useState(globalPeriod);
+  useEffect(() => {
+    setPeriod(globalPeriod);
+  }, [globalPeriod]);
+  return [period, setPeriod];
+}
+
+function ChartPeriodSelect({ value, onChange, label }) {
+  return (
+    <div className="inline-flex items-center gap-1.5 rounded-lg border border-border bg-[#F8FAFC] px-2.5 py-1 shadow-2xs">
+      <CalendarDays className="size-3.5 shrink-0 text-[#18476C]" aria-hidden="true" />
+      <select
+        aria-label={label}
+        value={value}
+        onChange={(e) => onChange(Number(e.target.value))}
+        className="h-6 cursor-pointer bg-transparent pr-1 text-xs font-semibold text-foreground outline-none"
+      >
+        <option value={7}>Last 7 days</option>
+        <option value={30}>Last 30 days</option>
+        <option value={60}>Last 60 days</option>
+        <option value={90}>Last 90 days</option>
+      </select>
+    </div>
+  );
+}
+
 function SalespersonDashboard({
   userId,
   sales,
@@ -69,18 +112,44 @@ function SalespersonDashboard({
   revenueLive,
   sourceLive
 }) {
-  const period = String(periodDays);
-  const start = new Date(); start.setHours(0,0,0,0); start.setDate(start.getDate()-periodDays+1);
-  const end = new Date(); end.setHours(23,59,59,999);
-  const inRange = value => {const d=new Date(value); return d>=start && d<=end;};
-  const buckets = new Map();
-  const key = d => { const x=new Date(d); x.setHours(0,0,0,0); if(periodDays>30)x.setDate(x.getDate()-((x.getDay()+6)%7)); return x.getTime(); };
-  for(const d=new Date(start);d<=end;d.setDate(d.getDate()+1)){const k=key(d);if(!buckets.has(k)) buckets.set(k,{month:d.toLocaleDateString("en-IN",{day:"numeric",month:"short"}),won:0});}
-  sales.filter(x=>inRange(x.raw.sale_date || x.raw.created_at)).forEach(x=>{const row=buckets.get(key(x.raw.sale_date || x.raw.created_at));if(row)row.won+=x.amountPaid;});
-  const revenueTrend=[...buckets.values()];
-  const sources=new Map(); leads.filter(x=>inRange(x.raw.created_at)).forEach(x=>sources.set(x.source,(sources.get(x.source)||0)+1));
-  const sourceSplit=[...sources].map(([source,value])=>({source,value}));
-  const { data, loading, error } = useSalespersonDashboard(period, userId);
+  const [trendPeriod, setTrendPeriod] = useChartPeriod(periodDays);
+  const [interestPeriod, setInterestPeriod] = useChartPeriod(periodDays);
+  const [revenuePeriod, setRevenuePeriod] = useChartPeriod(periodDays);
+  const [sourcePeriod, setSourcePeriod] = useChartPeriod(periodDays);
+
+  const revenueTrend = useMemo(() => {
+    const bounds = boundsForPeriod(revenuePeriod);
+    const buckets = new Map();
+    const key = (d) => {
+      const x = new Date(d);
+      x.setHours(0, 0, 0, 0);
+      if (revenuePeriod > 30) x.setDate(x.getDate() - ((x.getDay() + 6) % 7));
+      return x.getTime();
+    };
+    for (const d = new Date(bounds.start); d <= bounds.end; d.setDate(d.getDate() + 1)) {
+      const k = key(d);
+      if (!buckets.has(k)) buckets.set(k, { month: d.toLocaleDateString("en-IN", { day: "numeric", month: "short" }), won: 0 });
+    }
+    sales
+      .filter((x) => inPeriodRange(x.raw.sale_date || x.raw.created_at, bounds))
+      .forEach((x) => {
+        const row = buckets.get(key(x.raw.sale_date || x.raw.created_at));
+        if (row) row.won += x.totalCollected ?? x.amountPaid;
+      });
+    return [...buckets.values()];
+  }, [sales, revenuePeriod]);
+
+  const sourceSplit = useMemo(() => {
+    const bounds = boundsForPeriod(sourcePeriod);
+    const sources = new Map();
+    leads
+      .filter((x) => inPeriodRange(x.raw.created_at, bounds))
+      .forEach((x) => sources.set(x.source, (sources.get(x.source) || 0) + 1));
+    return [...sources].map(([source, value]) => ({ source, value }));
+  }, [leads, sourcePeriod]);
+
+  const { data, loading, error } = useSalespersonDashboard(String(periodDays), userId);
+  const { data: trendData } = useSalespersonDashboard(String(trendPeriod), userId);
   const kpis = data?.kpis ?? {
     monthlyTarget: 0,
     achievedTarget: 0,
@@ -90,14 +159,22 @@ function SalespersonDashboard({
     quotedCount: 0,
     quotedValue: 0
   };
-  const leadTrends = Array.isArray(data?.leadTrends) ? data.leadTrends : [];
-  const temperatureBreakdown = Array.isArray(data?.temperatureBreakdown)
-    ? data.temperatureBreakdown
-    : [
-      { temperature: "Hot", count: 0, percentage: 0 },
-      { temperature: "Warm", count: 0, percentage: 0 },
-      { temperature: "Cold", count: 0, percentage: 0 }
-    ];
+  const leadTrends = Array.isArray(trendData?.leadTrends) ? trendData.leadTrends : [];
+  const temperatureBreakdown = useMemo(() => {
+    const bounds = boundsForPeriod(interestPeriod);
+    const scoped = leads.filter((lead) => inPeriodRange(lead.raw?.created_at, bounds));
+    const counts = { Hot: 0, Warm: 0, Cold: 0 };
+    scoped.forEach((lead) => {
+      const temp = leadTemperature(lead);
+      if (counts[temp] !== undefined) counts[temp] += 1;
+    });
+    const total = scoped.length;
+    return ["Hot", "Warm", "Cold"].map((temperature) => ({
+      temperature,
+      count: counts[temperature],
+      percentage: total > 0 ? Math.round((counts[temperature] / total) * 100) : 0
+    }));
+  }, [leads, interestPeriod]);
   const stats = [
     { label: "Monthly Target", value: currency(kpis.monthlyTarget), accentClass: "border-l-[#18476C]" },
     { label: "Achieved Target", value: currency(kpis.achievedTarget), accentClass: "border-l-[#16A34A]", valueClass: "text-emerald-700" },
@@ -114,7 +191,6 @@ function SalespersonDashboard({
     row.leadProgress || row.quoted || row.interested || row.notInterested
   );
   const hasTemperatureData = temperatureBreakdown.some((row) => row.count > 0);
-  const hasRevenueData = revenueTrend.some((row) => row.won > 0);
   const hasSourceData = sourceSplit.some((row) => row.value > 0);
 
   return (
@@ -149,6 +225,7 @@ function SalespersonDashboard({
       <div className="grid gap-6 xl:grid-cols-2">
         <Panel
           title="Lead updates over time"
+          action={<ChartPeriodSelect value={trendPeriod} onChange={setTrendPeriod} label="Lead updates over time period" />}
         >
           {hasTrendData ? (
             <div className="h-[280px] w-full">
@@ -190,7 +267,10 @@ function SalespersonDashboard({
           )}
         </Panel>
 
-        <Panel title="Lead interest">
+        <Panel
+          title="Lead interest"
+          action={<ChartPeriodSelect value={interestPeriod} onChange={setInterestPeriod} label="Lead interest period" />}
+        >
           {hasTemperatureData ? (
             <div className="h-[280px] w-full">
               <ResponsiveContainer width="100%" height="100%">
@@ -244,11 +324,11 @@ function SalespersonDashboard({
         <Panel
           title="Revenue over time"
           action={
-            <div className="flex items-center gap-3 text-xs font-semibold">
-              
+            <div className="flex flex-wrap items-center gap-3 text-xs font-semibold">
               <span className="flex items-center gap-1.5 text-muted-foreground">
                 <span className="size-2 rounded-full bg-chart-3" /> Money received
               </span>
+              <ChartPeriodSelect value={revenuePeriod} onChange={setRevenuePeriod} label="Revenue over time period" />
             </div>
           }
           bodyClassName="pl-1 pr-3"
@@ -300,7 +380,11 @@ function SalespersonDashboard({
           )}
         </Panel>
 
-        <Panel title="Lead Source" bodyClassName="px-2 pb-4">
+        <Panel
+          title="Lead Source"
+          action={<ChartPeriodSelect value={sourcePeriod} onChange={setSourcePeriod} label="Lead source period" />}
+          bodyClassName="px-2 pb-4"
+        >
           {sourceLive && hasSourceData ? (
             <div className="h-[260px] w-full">
               <ResponsiveContainer width="100%" height="100%">
@@ -361,29 +445,25 @@ function AdminDashboard({
     () => filterBySalesperson(sales, selectedSalesperson),
     [sales, selectedSalesperson]
   );
-  const periodBounds = useMemo(() => {
-    const end = new Date();
-    end.setHours(23, 59, 59, 999);
-    const start = new Date(end);
-    start.setHours(0, 0, 0, 0);
-    start.setDate(start.getDate() - periodDays + 1);
-    return { start, end };
-  }, [periodDays]);
-  const isInPeriod = (value) => {
-    if (!value) return false;
-    const date = new Date(value);
-    return !Number.isNaN(date.getTime()) && date >= periodBounds.start && date <= periodBounds.end;
-  };
+  const [closedPeriod, setClosedPeriod] = useChartPeriod(periodDays);
+  const [revenueByRepPeriod, setRevenueByRepPeriod] = useChartPeriod(periodDays);
+  const [followUpPeriod, setFollowUpPeriod] = useChartPeriod(periodDays);
+  const [paymentTrendPeriod, setPaymentTrendPeriod] = useChartPeriod(periodDays);
+  const [leadSourcePeriod, setLeadSourcePeriod] = useChartPeriod(periodDays);
+  const [leadStagePeriod, setLeadStagePeriod] = useChartPeriod(periodDays);
+
+  const periodBounds = useMemo(() => boundsForPeriod(periodDays), [periodDays]);
   const periodSales = useMemo(
-    () => scopedSales.filter((sale) => isInPeriod(sale.raw.sale_date || sale.raw.created_at)),
+    () => scopedSales.filter((sale) => inPeriodRange(sale.raw.sale_date || sale.raw.created_at, periodBounds)),
     [scopedSales, periodBounds]
   );
-  const periodFollowUps = useMemo(
-    () => scopedFollowUps.filter((row) => isInPeriod(row.raw.created_at || row.raw.scheduled_at)),
-    [scopedFollowUps, periodBounds]
-  );
+  const periodFollowUps = useMemo(() => {
+    const bounds = boundsForPeriod(followUpPeriod);
+    return scopedFollowUps.filter((row) => inPeriodRange(row.raw.created_at || row.raw.scheduled_at, bounds));
+  }, [scopedFollowUps, followUpPeriod]);
   const periodPaymentTrend = useMemo(() => {
-    const daily = periodDays <= 30;
+    const bounds = boundsForPeriod(paymentTrendPeriod);
+    const daily = paymentTrendPeriod <= 30;
     const buckets = new Map();
     const bucketDate = (value) => {
       const date = new Date(value);
@@ -392,43 +472,49 @@ function AdminDashboard({
       return date;
     };
     const keyFor = (date) => `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
-    const cursor = bucketDate(periodBounds.start);
-    while (cursor <= periodBounds.end) {
-      const labelDate = cursor < periodBounds.start ? periodBounds.start : cursor;
+    const cursor = bucketDate(bounds.start);
+    while (cursor <= bounds.end) {
+      const labelDate = cursor < bounds.start ? bounds.start : cursor;
       buckets.set(keyFor(cursor), {
         week: labelDate.toLocaleDateString("en-IN", { day: "numeric", month: "short" }),
         collected: 0
       });
       cursor.setDate(cursor.getDate() + (daily ? 1 : 7));
     }
-    periodSales.forEach((sale) => {
-      const date = bucketDate(sale.raw.sale_date || sale.raw.created_at);
-      if (Number.isNaN(date.getTime())) return;
-      const row = buckets.get(keyFor(date));
-      if (row) row.collected += sale.amountPaid;
-    });
+    scopedSales
+      .filter((sale) => inPeriodRange(sale.raw.sale_date || sale.raw.created_at, bounds))
+      .forEach((sale) => {
+        const date = bucketDate(sale.raw.sale_date || sale.raw.created_at);
+        if (Number.isNaN(date.getTime())) return;
+        const row = buckets.get(keyFor(date));
+        if (row) row.collected += sale.totalCollected ?? sale.amountPaid;
+      });
     return [...buckets.values()];
-  }, [periodSales, periodBounds, periodDays]);
+  }, [scopedSales, paymentTrendPeriod]);
   const periodLeadSources = useMemo(() => {
+    const bounds = boundsForPeriod(leadSourcePeriod);
     const sources = new Map();
-    scopedLeads.filter((lead) => isInPeriod(lead.raw.created_at)).forEach((lead) => {
+    scopedLeads.filter((lead) => inPeriodRange(lead.raw.created_at, bounds)).forEach((lead) => {
       const source = lead.source || "Other";
       sources.set(source, (sources.get(source) ?? 0) + 1);
     });
     return [...sources.entries()]
       .map(([source, count]) => ({ source, count }))
       .sort((first, second) => second.count - first.count);
-  }, [scopedLeads, periodBounds]);
+  }, [scopedLeads, leadSourcePeriod]);
   const leadStages = useMemo(() => {
+    const bounds = boundsForPeriod(leadStagePeriod);
     const stages = new Map();
-    scopedLeads.forEach((lead) => {
-      const stage = lead.stage || "New";
-      stages.set(stage, (stages.get(stage) ?? 0) + 1);
-    });
+    scopedLeads
+      .filter((lead) => inPeriodRange(lead.raw.created_at, bounds))
+      .forEach((lead) => {
+        const stage = lead.stage || "New";
+        stages.set(stage, (stages.get(stage) ?? 0) + 1);
+      });
     return [...stages.entries()]
       .map(([stage, count]) => ({ stage, count }))
       .sort((first, second) => second.count - first.count);
-  }, [scopedLeads]);
+  }, [scopedLeads, leadStagePeriod]);
   const todayStart = new Date();
   todayStart.setHours(0, 0, 0, 0);
   const tomorrowStart = new Date(todayStart);
@@ -441,6 +527,7 @@ function AdminDashboard({
   }).length;
   const activeLeads = scopedLeads.filter((lead) => lead.stage !== "Completed" && lead.stage !== "Cancelled").length;
   const completedLeadBreakdown = useMemo(() => {
+    const bounds = boundsForPeriod(closedPeriod);
     const reps = new Map(
       salespeople.map((person) => [person.name.trim().toLowerCase(), { rep: person.name, count: 0 }])
     );
@@ -449,27 +536,30 @@ function AdminDashboard({
         lead.stage !== "Completed" ||
         !lead.owner ||
         lead.owner === "Unassigned" ||
-        !isInPeriod(lead.raw.converted_at || lead.raw.updated_at || lead.raw.created_at)
+        !inPeriodRange(lead.raw.converted_at || lead.raw.updated_at || lead.raw.created_at, bounds)
       ) return;
       const key = lead.owner.trim().toLowerCase();
       if (reps.has(key)) reps.get(key).count += 1;
     });
     return [...reps.values()].filter((row) => row.count > 0).sort((a, b) => b.count - a.count);
-  }, [scopedLeads, salespeople, periodBounds]);
+  }, [scopedLeads, salespeople, closedPeriod]);
   const periodRevenueByRep = useMemo(() => {
+    const bounds = boundsForPeriod(revenueByRepPeriod);
     const byRep = new Map();
-    periodSales.forEach((sale) => {
-      const row = byRep.get(sale.owner) ?? { rep: sale.owner, collected: 0 };
-      row.collected += sale.amountPaid;
-      byRep.set(sale.owner, row);
-    });
+    scopedSales
+      .filter((sale) => inPeriodRange(sale.raw.sale_date || sale.raw.created_at, bounds))
+      .forEach((sale) => {
+        const row = byRep.get(sale.owner) ?? { rep: sale.owner, collected: 0 };
+        row.collected += sale.totalCollected ?? sale.amountPaid;
+        byRep.set(sale.owner, row);
+      });
     const total = [...byRep.values()].reduce((sum, row) => sum + row.collected, 0);
     return [...byRep.values()]
       .filter((row) => row.collected > 0)
       .map((row) => ({ ...row, percent: total > 0 ? (row.collected / total) * 100 : 0 }))
       .sort((a, b) => b.percent - a.percent);
-  }, [periodSales]);
-  const invoiceRevenue = periodSales.reduce((sum, sale) => sum + sale.amountPaid, 0);
+  }, [scopedSales, revenueByRepPeriod]);
+  const invoiceRevenue = periodSales.reduce((sum, sale) => sum + (sale.totalCollected ?? sale.amountPaid), 0);
   const revenueTotal = periodRevenueByRep.reduce((sum, row) => sum + row.collected, 0);
   const agendaBreakdown = [
     { status: "Late", count: periodFollowUps.filter((row) => row.status === "Overdue").length },
@@ -529,7 +619,10 @@ function AdminDashboard({
       </div>
 
       <div className="admin-dashboard-charts">
-        <Panel title="Leads closed by salesperson">
+        <Panel
+          title="Leads closed by salesperson"
+          action={<ChartPeriodSelect value={closedPeriod} onChange={setClosedPeriod} label="Leads closed by salesperson period" />}
+        >
           {completedLeadBreakdown.length > 0 ? (
             <div className="h-[300px] w-full">
               <ResponsiveContainer width="100%" height="100%">
@@ -568,7 +661,10 @@ function AdminDashboard({
           )}
         </Panel>
 
-        <Panel title="Revenue by salesperson">
+        <Panel
+          title="Revenue by salesperson"
+          action={<ChartPeriodSelect value={revenueByRepPeriod} onChange={setRevenueByRepPeriod} label="Revenue by salesperson period" />}
+        >
           {revenueTotal > 0 ? (
             <div className="h-[300px] w-full">
               <ResponsiveContainer width="100%" height="100%">
@@ -614,7 +710,10 @@ function AdminDashboard({
           )}
         </Panel>
 
-        <Panel title="Follow-up status">
+        <Panel
+          title="Follow-up status"
+          action={<ChartPeriodSelect value={followUpPeriod} onChange={setFollowUpPeriod} label="Follow-up status period" />}
+        >
           {periodFollowUps.length > 0 ? (
             <div className="h-[220px] w-full">
               <ResponsiveContainer width="100%" height="100%">
@@ -661,7 +760,10 @@ function AdminDashboard({
           )}
         </Panel>
 
-        <Panel title="Revenue over time">
+        <Panel
+          title="Revenue over time"
+          action={<ChartPeriodSelect value={paymentTrendPeriod} onChange={setPaymentTrendPeriod} label="Revenue over time period" />}
+        >
           {revenueLive && periodPaymentTrend.length > 0 ? (
             <div className="h-[220px] w-full">
               <ResponsiveContainer width="100%" height="100%">
@@ -701,7 +803,10 @@ function AdminDashboard({
           )}
         </Panel>
 
-        <Panel title="Leads by source">
+        <Panel
+          title="Leads by source"
+          action={<ChartPeriodSelect value={leadSourcePeriod} onChange={setLeadSourcePeriod} label="Leads by source period" />}
+        >
           {periodLeadSources.length > 0 ? (
             <div className="h-[220px] w-full">
               <ResponsiveContainer width="100%" height="100%">
@@ -730,7 +835,10 @@ function AdminDashboard({
           )}
         </Panel>
 
-        <Panel title="Leads by stage">
+        <Panel
+          title="Leads by stage"
+          action={<ChartPeriodSelect value={leadStagePeriod} onChange={setLeadStagePeriod} label="Leads by stage period" />}
+        >
           {leadStages.length > 0 ? (
             <div className="h-[220px] w-full">
               <ResponsiveContainer width="100%" height="100%">

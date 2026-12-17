@@ -136,8 +136,8 @@ export default function Reports() {
       const pQuotes = sentQuotationsFor(person);
       const profile = reportProfiles.find((pr) => String(pr.user?.id) === String(person.id));
 
-      const totalBilled = pSales.reduce((s, row) => s + Number(row.amount || 0), 0);
-      const collectedRevenue = pSales.reduce((s, row) => s + Number(row.amountPaid || 0), 0);
+      const totalBilled = pSales.reduce((s, row) => s + Number(row.totalBilled ?? row.amount ?? 0), 0);
+      const collectedRevenue = pSales.reduce((s, row) => s + Number(row.totalCollected ?? row.amountPaid ?? 0), 0);
       const pendingRevenue = pSales.reduce((s, row) => s + Number(row.balanceDue || 0), 0);
       const closedDeals = pDeals.filter((d) => d.stage === "Deal done").length;
       const targetAmt = Number(profile?.target?.targetAmount || 0);
@@ -165,15 +165,15 @@ export default function Reports() {
 
   // Total Revenue Report summary (always includes all salespeople revenue breakdown)
   const totalAllCollected = useMemo(
-    () => allSales.reduce((s, row) => s + Number(row.amountPaid || 0), 0),
+    () => allSales.reduce((s, row) => s + Number(row.totalCollected ?? row.amountPaid ?? 0), 0),
     [allSales]
   );
 
   const revenueByAllSalespeople = useMemo(() => {
     return salespeople.map((person) => {
       const pSales = filterBySalesperson(allSales, person);
-      const billed = pSales.reduce((s, row) => s + Number(row.amount || 0), 0);
-      const collected = pSales.reduce((s, row) => s + Number(row.amountPaid || 0), 0);
+      const billed = pSales.reduce((s, row) => s + Number(row.totalBilled ?? row.amount ?? 0), 0);
+      const collected = pSales.reduce((s, row) => s + Number(row.totalCollected ?? row.amountPaid ?? 0), 0);
       const pending = pSales.reduce((s, row) => s + Number(row.balanceDue || 0), 0);
       const share = totalAllCollected > 0 ? Math.round((collected / totalAllCollected) * 1000) / 10 : 0;
       return {
@@ -189,8 +189,8 @@ export default function Reports() {
   }, [salespeople, allSales, totalAllCollected]);
 
   const revenueSummary = useMemo(() => {
-    const totalBilled = sales.reduce((s, row) => s + Number(row.amount || 0), 0);
-    const totalCollected = sales.reduce((s, row) => s + Number(row.amountPaid || 0), 0);
+    const totalBilled = sales.reduce((s, row) => s + Number(row.totalBilled ?? row.amount ?? 0), 0);
+    const totalCollected = sales.reduce((s, row) => s + Number(row.totalCollected ?? row.amountPaid ?? 0), 0);
     const totalPending = sales.reduce((s, row) => s + Number(row.balanceDue || 0), 0);
     const totalGst = sales.reduce((s, row) => s + Number(row.raw?.tax || 0), 0);
     return {
@@ -601,8 +601,8 @@ export default function Reports() {
                       {s.company && <p className="text-xs text-muted-foreground">{s.company}</p>}
                     </Td>
                     <Td className="text-sm">{s.owner}</Td>
-                    <Td className="numeric text-right font-semibold">{currency(s.amount)}</Td>
-                    <Td className="numeric text-right font-semibold text-emerald-700">{currency(s.amountPaid)}</Td>
+                    <Td className="numeric text-right font-semibold">{currency(s.totalBilled ?? s.amount)}</Td>
+                    <Td className="numeric text-right font-semibold text-emerald-700">{currency(s.totalCollected ?? s.amountPaid)}</Td>
                     <Td className="numeric text-right font-semibold text-amber-700">{currency(s.balanceDue)}</Td>
                     <Td>
                       <Chip tone={s.status === "Paid" ? "success" : s.status === "Partial" ? "warning" : "muted"} dot>

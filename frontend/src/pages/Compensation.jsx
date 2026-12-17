@@ -72,10 +72,11 @@ function SalaryModal({ open, profile, onClose }) {
             <Input
               type="number"
               name="basic_salary"
-              defaultValue={salary.basicSalary}
+              defaultValue={profile.configured === false ? "" : salary.basicSalary}
               required
               min="0"
               step="1000"
+              placeholder="e.g. 25000"
             />
           </Field>
 
@@ -120,7 +121,7 @@ function SalaryModal({ open, profile, onClose }) {
             <Input
               type="number"
               name="target_amount"
-              defaultValue={target.targetAmount}
+              defaultValue={profile.configured === false ? "" : target.targetAmount}
               required
               min="0"
               step="10000"
@@ -132,7 +133,7 @@ function SalaryModal({ open, profile, onClose }) {
             <Input
               type="number"
               name="incentive_percent"
-              defaultValue={target.incentivePercent}
+              defaultValue={profile.configured === false ? "" : target.incentivePercent}
               required
               min="0"
               max="50"
@@ -257,7 +258,13 @@ export default function Compensation() {
               <StatCard
                 label="Expected monthly pay"
                 value={currency(p.totalProjectedPayout)}
-                delta={p.target.earnedBonus > 0 ? `+${currency(p.target.earnedBonus)} incentive` : "Base only"}
+                delta={
+                  p.target.earnedBonus > 0
+                    ? `+${currency(p.target.earnedBonus)} incentive`
+                    : p.configured === false || (p.salary.netBaseSalary === 0 && p.target.targetAmount === 0)
+                      ? "Not set by admin"
+                      : "Base only"
+                }
                 trend="up"
                 accentClass="border-l-[#7C3AED]"
               />
@@ -318,7 +325,7 @@ export default function Compensation() {
                   <div className="flex justify-between text-[11px] text-muted-foreground font-medium">
                     <span>₹0</span>
                     <span>50%</span>
-                    <span>100% Target (₹{(p.target.targetAmount / 1e5).toFixed(1)}L)</span>
+                    <span>100% Target ({p.target.targetAmount > 0 ? `₹${(p.target.targetAmount / 1e5).toFixed(1)}L` : "Not set"})</span>
                     <span className="text-emerald-600 font-semibold">120%+ target</span>
                   </div>
                 </div>
@@ -332,7 +339,13 @@ export default function Compensation() {
                   <div>
                     <span className="text-xs text-muted-foreground">Incentive status</span>
                     <p className="text-sm font-bold text-foreground mt-0.5">
-                      {isTargetAchieved ? "Full incentive earned" : completion >= 80 ? "Partial incentive earned" : "Reach 80% of target to qualify"}
+                      {p.target.targetAmount <= 0
+                        ? "Target not set by admin yet"
+                        : isTargetAchieved
+                          ? "Full incentive earned"
+                          : completion >= 80
+                            ? "Partial incentive earned"
+                            : "Reach 80% of target to qualify"}
                     </p>
                   </div>
                   <div>

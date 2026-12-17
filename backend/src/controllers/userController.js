@@ -276,7 +276,7 @@ const createUser = async (req, res) => {
         const hasTarget = target_amount !== undefined && String(target_amount).trim() !== "";
         const hasIncentive = incentive_percent !== undefined && String(incentive_percent).trim() !== "";
         const targetAmount = hasTarget ? Number(target_amount) : 0;
-        const incentivePercent = hasIncentive ? Number(incentive_percent) : 5;
+        const incentivePercent = hasIncentive ? Number(incentive_percent) : 0;
         const startDate = target_start_date ? String(target_start_date).trim() : null;
         const endDate = target_end_date ? String(target_end_date).trim() : null;
 

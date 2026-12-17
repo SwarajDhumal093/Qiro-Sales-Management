@@ -29,7 +29,7 @@ import {
 import { cn } from "../../lib/utils";
 import { api, getToken, setSession } from "../../lib/api";
 import { buildFields, ProfileDrawer, ProfilePortrait } from "./AdminProfile";
-import { Avatar } from "./ui-bits";
+import { Avatar, QiroWhiteBrand } from "./ui-bits";
 import { OverdueReminder } from "./OverdueReminder";
 
 const navItems = [
@@ -96,18 +96,14 @@ function Rail({ collapsed, onToggle, mobileOpen, onClose, onProfile }) {
           collapsed ? "lg:w-[76px]" : (isAdmin || isSalesPerson) ? "lg:w-72" : "lg:w-[262px]"
         )}
       >
-        <div className="rail-brand flex items-center gap-3 px-4 py-4">
+        <div className="rail-brand flex items-center gap-3 px-4 pt-5 pb-3">
           {collapsed ? (
-            <span className="qiro-glass-sheen grid size-10 shrink-0 place-items-center rounded-xl bg-white p-1.5 shadow-sm">
-              <img src="/qiro_logo.png" alt="QIRO" className="size-full object-contain" />
+            <span className="mx-auto grid size-11 shrink-0 place-items-center rounded-xl p-1">
+              <img src="/qiro_logo.png" alt="QIRO" className="size-full object-contain brightness-0 invert" />
             </span>
           ) : (
-            <div className="qiro-glass-sheen flex min-w-0 flex-1 items-center justify-center rounded-xl bg-white px-3 py-2 shadow-sm">
-              <img
-                src={(isAdmin || isSalesPerson) ? "/qiro_full_logo.png" : "/qiro_tech_logo.png"}
-                alt="QIRO TECH Innovation Pvt. Ltd."
-                className="h-9 w-auto max-w-full object-contain"
-              />
+            <div className="flex min-w-0 flex-1 items-center px-3 pt-2 pb-1">
+              <QiroWhiteBrand size="sm" />
             </div>
           )}
           <button

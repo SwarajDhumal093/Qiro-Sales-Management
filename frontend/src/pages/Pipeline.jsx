@@ -121,17 +121,20 @@ function LeadLifecycleTimeline({ lead }) {
         : "No quotation created yet"
     },
     {
-      title: "5. PO / Proforma & Order Confirmation",
+      title: "5. Order Confirmation & Optional Proforma",
       done:
         ["PO from Client", "Order Confirmed", "Dispatched", "Completed"].includes(stage) ||
+        sales.length > 0 ||
         proformas.length > 0 ||
         Boolean(latestDeal),
-      time: latestProforma?.created_at || latestDeal?.updated_at,
+      time: latestProforma?.created_at || latestSale?.sale_date || latestSale?.created_at || latestDeal?.updated_at,
       detail: latestProforma
         ? `Proforma ${latestProforma.proforma_number} · ${currency(Number(latestProforma.payable_amount || 0))} (${latestProforma.status})`
-        : latestDeal
-          ? `${latestDeal.title} · Stage: ${latestDeal.stage}`
-          : "Awaiting PO / Order confirmation"
+        : sales.length > 0
+          ? "Optional proforma skipped · Order confirmed & invoice issued"
+          : latestDeal
+            ? `${latestDeal.title} · Stage: ${latestDeal.stage}`
+            : "Optional proforma or awaiting order confirmation"
     },
     {
       title: "6. Invoice Issued & Payment",
@@ -139,7 +142,7 @@ function LeadLifecycleTimeline({ lead }) {
       inProgress: sales.length > 0 && !fullyPaid,
       time: latestSale?.sale_date || latestSale?.created_at,
       detail: latestSale
-        ? `${latestSale.invoice_number} · ${currency(Number(latestSale.final_amount || 0))} (${latestSale.payment_status})`
+        ? `${latestSale.invoice_number} · ${currency(Number(latestSale.final_amount || 0) + Number(latestSale.advance_credit || 0))} (${latestSale.payment_status})`
         : "No invoice generated yet"
     },
     {

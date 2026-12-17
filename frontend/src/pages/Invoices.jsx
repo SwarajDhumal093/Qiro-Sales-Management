@@ -107,7 +107,6 @@ function CreateInvoiceModal({ quotation, onClose, onDone }) {
   const remaining = Math.max(total - paidNum, 0);
 
   const submit = async (fd) => {
-    if (quotation.pending_proforma) throw new Error("Mark sent proforma invoices paid or cancelled first.");
     if (status === "PARTIAL" && (paidNum <= 0 || paidNum >= total)) {
       throw new Error("For a partial payment enter an amount above 0 and below the total");
     }
@@ -254,8 +253,8 @@ export default function Invoices() {
     });
   }, [invoices, query, pill]);
 
-  const invoiced = invoices.reduce((s, r) => s + r.amount, 0);
-  const collected = invoices.reduce((s, r) => s + r.amountPaid, 0);
+  const invoiced = invoices.reduce((s, r) => s + (r.totalBilled ?? r.amount), 0);
+  const collected = invoices.reduce((s, r) => s + (r.totalCollected ?? r.amountPaid), 0);
   const outstanding = invoices.reduce((s, r) => s + r.balanceDue, 0);
   const awaiting = accepted.reduce((s, q) => s + Number(q.total_amount || 0), 0);
 
@@ -355,7 +354,7 @@ export default function Invoices() {
                         <Download className="size-3.5" />
                       </button>
                       <button
-                        title="Create Proforma Invoice"
+                        title="Create Optional Proforma Invoice"
                         aria-label="Create Proforma Invoice"
                         onClick={() => setProforma(q)}
                         className="rounded-lg border border-border bg-card p-1.5 text-foreground transition-colors hover:bg-muted"

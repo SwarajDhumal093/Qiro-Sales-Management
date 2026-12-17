@@ -17,23 +17,10 @@ import {
 } from "../components/crm/form";
 import { crud, useLookups, useStaffRequests, useUsers } from "../lib/crm-store";
 
-const defaultMonthRange = () => {
-  const now = new Date();
-  const y = now.getFullYear();
-  const m = now.getMonth();
-  const pad = (n) => String(n).padStart(2, "0");
-  const lastDay = new Date(y, m + 1, 0).getDate();
-  return {
-    start: `${y}-${pad(m + 1)}-01`,
-    end: `${y}-${pad(m + 1)}-${pad(lastDay)}`
-  };
-};
-
 const toDateInput = (value) => (value ? String(value).slice(0, 10) : "");
 
 function UserForm({ open, mode, user, roles, onClose }) {
   const raw = user?.raw ?? {};
-  const defaults = defaultMonthRange();
   const defaultCreateRole =
     roles.find((r) => String(r.name).toUpperCase() === "SALES_PERSON")?.name ??
     roles[0]?.name ??
@@ -117,22 +104,22 @@ function UserForm({ open, mode, user, roles, onClose }) {
                 min="0"
                 max="100"
                 step="0.5"
-                defaultValue={raw.incentive_percent ?? 5}
-                placeholder="e.g. 5"
+                defaultValue={raw.incentive_percent ?? ""}
+                placeholder="Optional, e.g. 5"
               />
             </Field>
             <Field label="Target start date">
               <Input
                 type="date"
                 name="target_start_date"
-                defaultValue={toDateInput(raw.target_start_date) || defaults.start}
+                defaultValue={toDateInput(raw.target_start_date)}
               />
             </Field>
             <Field label="Target end date">
               <Input
                 type="date"
                 name="target_end_date"
-                defaultValue={toDateInput(raw.target_end_date) || defaults.end}
+                defaultValue={toDateInput(raw.target_end_date)}
               />
             </Field>
           </>

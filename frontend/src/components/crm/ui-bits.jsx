@@ -114,6 +114,10 @@ const leadProbability = (lead) => {
   return Math.min(100, probability);
 };
 const leadTemperature = (lead) => {
+  const explicit = String(lead?.temperature ?? lead?.raw?.temperature ?? "").trim().toUpperCase();
+  if (explicit === "HOT") return "Hot";
+  if (explicit === "WARM") return "Warm";
+  if (explicit === "COLD") return "Cold";
   const probability = leadProbability(lead);
   if (probability >= 80) return "Hot";
   if (probability >= 50) return "Warm";
@@ -201,10 +205,56 @@ function Avatar({ initials, className }) {
 function initialsOf(name) {
   return name.split(" ").filter(Boolean).slice(0, 2).map((p) => p[0]).join("").toUpperCase();
 }
+function QiroWhiteBrand({ size = "md", className = "" }) {
+  const sizes = {
+    lg: {
+      gap: "gap-3.5",
+      img: "!h-12 sm:!h-14",
+      title: "text-[24px] sm:text-[28px]",
+      sub: "text-xs sm:text-sm"
+    },
+    md: {
+      gap: "gap-2.5",
+      img: "!h-8 sm:!h-9",
+      title: "text-[18px] sm:text-[20px]",
+      sub: "text-[12px] sm:text-[13px]"
+    },
+    sm: {
+      gap: "gap-3",
+      img: "!h-11",
+      title: "text-[20px]",
+      sub: "text-[13px]"
+    }
+  }[size] ?? {
+    gap: "gap-2.5",
+    img: "!h-9",
+    title: "text-[17px]",
+    sub: "text-[11px]"
+  };
+
+  return (
+    <div className={cn("inline-flex items-center", sizes.gap, className)}>
+      <img
+        src="/qiro_logo.png"
+        alt="Qiro Tech Innovation Pvt. Ltd."
+        className={cn(sizes.img, "w-auto shrink-0 object-contain brightness-0 invert")}
+      />
+      <div className="flex min-w-0 flex-col text-left leading-none">
+        <span className={cn("font-display font-extrabold tracking-[0.04em] text-white truncate", sizes.title)}>
+          QIRO TECH
+        </span>
+        <span className={cn("mt-1 font-medium tracking-[0.02em] text-[#E7EEF4] truncate", sizes.sub)}>
+          Innovation Pvt. Ltd.
+        </span>
+      </div>
+    </div>
+  );
+}
 export {
   Avatar,
   Chip,
   Panel,
+  QiroWhiteBrand,
   StatCard,
   initialsOf,
   interestStatusLabel,

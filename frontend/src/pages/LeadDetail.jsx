@@ -160,6 +160,18 @@ function LeadInfoForm({ open, lead, sources, onClose }) {
             <option value="NOT_CONNECTED">Not Connected</option>
           </Select>
         </Field>
+        <Field label="Lead interest" required>
+          <Select
+            name="temperature"
+            defaultValue={lead?.temperature ? String(lead.temperature).toUpperCase() : leadTemperature(lead).toUpperCase()}
+            required
+          >
+            <option value="" disabled>Select lead interest</option>
+            <option value="HOT">Hot</option>
+            <option value="WARM">Warm</option>
+            <option value="COLD">Cold</option>
+          </Select>
+        </Field>
         <Field label="Middleman name">
           <Input name="middleman_name" defaultValue={lead?.middleman_name ?? ""} />
         </Field>

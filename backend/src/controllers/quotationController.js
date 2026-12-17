@@ -474,7 +474,7 @@ const updateQuotation = async (req, res) => {
                 `UPDATE leads
                  SET engagement_status = 'QUOTED',
                      status = CASE
-                         WHEN UPPER(status) IN ('NEW', 'CONTACTED', 'QUALIFIED') THEN 'PROPOSAL'
+                         WHEN UPPER(status) IN ('NEW', 'REFERENCED', 'ADMIN', 'FORWARDED', 'IN_PROGRESS', 'CONTACTED', 'QUALIFIED', 'PROPOSAL') THEN 'QUOTATION_SENT'
                          ELSE status
                      END,
                      updated_at = NOW()
@@ -529,7 +529,15 @@ const acceptQuotation = async (req, res) => {
             [id]
         );
         await pool.query(
-            `UPDATE leads SET amount = $1, updated_at = NOW() WHERE id = $2`,
+            `UPDATE leads
+             SET amount = $1,
+                 engagement_status = 'INTERESTED',
+                 status = CASE
+                     WHEN UPPER(status) IN ('NEW', 'REFERENCED', 'ADMIN', 'FORWARDED', 'IN_PROGRESS', 'CONTACTED', 'QUALIFIED', 'PROPOSAL', 'QUOTATION_SENT', 'PO_RECEIVED') THEN 'ORDER_CONFIRMED'
+                     ELSE status
+                 END,
+                 updated_at = NOW()
+             WHERE id = $2`,
             [result.rows[0].total_amount, result.rows[0].lead_id]
         );
         return res.status(200).json({
@@ -639,7 +647,7 @@ const sendQuotationEmail = async (req, res) => {
             `UPDATE leads
              SET engagement_status = 'QUOTED',
                  status = CASE
-                     WHEN UPPER(status) IN ('NEW', 'CONTACTED', 'QUALIFIED') THEN 'PROPOSAL'
+                     WHEN UPPER(status) IN ('NEW', 'REFERENCED', 'ADMIN', 'FORWARDED', 'IN_PROGRESS', 'CONTACTED', 'QUALIFIED', 'PROPOSAL') THEN 'QUOTATION_SENT'
                      ELSE status
                  END,
                  updated_at = NOW()

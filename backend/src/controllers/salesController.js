@@ -620,7 +620,6 @@ const getSales = async (req, res) => {
                 values
             );
 
-
         return res.status(200).json({
             success: true,
             message:
@@ -789,7 +788,6 @@ const getSaleById = async (req, res) => {
                 message: "Sale not found"
             });
         }
-
 
         return res.status(200).json({
             success: true,
@@ -1061,6 +1059,19 @@ const updateSale = async (req, res) => {
             );
 
 
+        if (payment.paymentStatus === "PAID") {
+            await pool.query(
+                `UPDATE leads
+                 SET status = 'COMPLETED', updated_at = CURRENT_TIMESTAMP
+                 WHERE id = COALESCE(
+                     (SELECT q.lead_id FROM quotations q WHERE q.id = $1),
+                     (SELECT d.lead_id FROM deals d WHERE d.id = $2)
+                 )
+                   AND UPPER(status) <> 'CANCELLED'`,
+                [sale.quotation_id || null, sale.deal_id || null]
+            );
+        }
+
         return res.status(200).json({
             success: true,
             message:
@@ -1150,9 +1161,9 @@ const convertQuotationToInvoice = async (req, res) => {
         const quotedTotal = Number(quotation.total_amount);
         const paidProformas = pi.rows.filter(p => p.status === "PAID");
         const advance = round2(paidProformas.reduce((sum,p) => sum + Number(p.payable_amount), 0));
-        if (pi.rows.some(p => p.status === "SENT") || paidProformas.some(p => Math.abs(Number(p.total_amount)-quotedTotal) > 0.01) || advance > quotedTotal) {
+        if (paidProformas.some(p => Math.abs(Number(p.total_amount)-quotedTotal) > 0.01) || advance > quotedTotal) {
             await client.query("ROLLBACK");
-            return res.status(409).json({success:false,message:"Resolve sent or mismatched proforma invoices before issuing the final invoice"});
+            return res.status(409).json({success:false,message:"Paid proforma total exceeds quotation amount or is out of sync"});
         }
         const remaining = round2(quotedTotal - advance);
 
@@ -1207,11 +1218,6 @@ const convertQuotationToInvoice = async (req, res) => {
                     ]
                 );
                 deal = dealInsert.rows[0];
-
-                await client.query(
-                    `UPDATE leads SET status = 'PROPOSAL', updated_at = CURRENT_TIMESTAMP WHERE id = $1`,
-                    [quotation.lead_id]
-                );
             }
 
             const customerCode = `CUS-${Date.now()}`;
@@ -1307,6 +1313,29 @@ const convertQuotationToInvoice = async (req, res) => {
 
         // Retain the original quotation and link the final invoice.
         await client.query(`UPDATE quotations SET is_invoice = TRUE, converted_sale_id = $2, updated_at = NOW() WHERE id = $1`, [quotation.id, sale.id]);
+
+        if (quotation.lead_id) {
+            if (payment.paymentStatus === "PAID") {
+                await client.query(
+                    `UPDATE leads
+                     SET status = CASE WHEN UPPER(status) = 'CANCELLED' THEN status ELSE 'COMPLETED' END,
+                         updated_at = CURRENT_TIMESTAMP
+                     WHERE id = $1`,
+                    [quotation.lead_id]
+                );
+            } else {
+                await client.query(
+                    `UPDATE leads
+                     SET status = CASE
+                         WHEN UPPER(status) IN ('NEW', 'REFERENCED', 'ADMIN', 'FORWARDED', 'IN_PROGRESS', 'CONTACTED', 'QUALIFIED', 'PROPOSAL', 'QUOTATION_SENT', 'PO_RECEIVED') THEN 'ORDER_CONFIRMED'
+                         ELSE status
+                     END,
+                     updated_at = CURRENT_TIMESTAMP
+                     WHERE id = $1`,
+                    [quotation.lead_id]
+                );
+            }
+        }
 
         await client.query("COMMIT");
 

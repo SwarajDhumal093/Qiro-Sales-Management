@@ -70,11 +70,27 @@ async function getAchievedSales(userId, month, year, startDate = null, endDate =
     try {
         if (startDate && endDate) {
             const rangedRes = await pool.query(
-                `SELECT COALESCE(SUM(CASE WHEN UPPER(payment_status) IN ('CANCELLED', 'REFUNDED') THEN 0 ELSE amount_paid END), 0) AS total_sales
-                 FROM sales
-                 WHERE assigned_to = $1
-                   AND COALESCE(sale_date, created_at::date) >= $2::date
-                   AND COALESCE(sale_date, created_at::date) <= $3::date`,
+                `SELECT
+                    COALESCE((
+                        SELECT SUM(
+                            CASE WHEN UPPER(payment_status) IN ('CANCELLED', 'REFUNDED') THEN 0
+                                 ELSE COALESCE(amount_paid, 0) + COALESCE(advance_credit, 0)
+                            END
+                        )
+                        FROM sales
+                        WHERE assigned_to = $1
+                          AND COALESCE(sale_date, (created_at AT TIME ZONE 'Asia/Kolkata')::date) >= $2::date
+                          AND COALESCE(sale_date, (created_at AT TIME ZONE 'Asia/Kolkata')::date) <= $3::date
+                    ), 0) +
+                    COALESCE((
+                        SELECT SUM(p.payable_amount)
+                        FROM proforma_invoices p
+                        WHERE p.assigned_to = $1
+                          AND UPPER(p.status) = 'PAID'
+                          AND (p.quotation_id IS NULL OR NOT EXISTS (SELECT 1 FROM sales s WHERE s.quotation_id = p.quotation_id))
+                          AND (p.created_at AT TIME ZONE 'Asia/Kolkata')::date >= $2::date
+                          AND (p.created_at AT TIME ZONE 'Asia/Kolkata')::date <= $3::date
+                    ), 0) AS total_sales`,
                 [userId, startDate, endDate]
             );
             const rangedTotal = Number(rangedRes.rows[0]?.total_sales) || 0;
@@ -93,13 +109,29 @@ async function getAchievedSales(userId, month, year, startDate = null, endDate =
         }
 
         const salesQuery = `
-            SELECT COALESCE(SUM(final_amount), 0) AS total_sales
-            FROM sales
-            WHERE assigned_to = $1
-              AND (
-                (EXTRACT(MONTH FROM sale_date) = $2 AND EXTRACT(YEAR FROM sale_date) = $3)
-                OR (sale_date IS NULL AND EXTRACT(MONTH FROM created_at) = $2 AND EXTRACT(YEAR FROM created_at) = $3)
-              )
+            SELECT
+                COALESCE((
+                    SELECT SUM(
+                        CASE WHEN UPPER(payment_status) IN ('CANCELLED', 'REFUNDED') THEN 0
+                             ELSE COALESCE(amount_paid, 0) + COALESCE(advance_credit, 0)
+                        END
+                    )
+                    FROM sales
+                    WHERE assigned_to = $1
+                      AND (
+                        (EXTRACT(MONTH FROM sale_date) = $2 AND EXTRACT(YEAR FROM sale_date) = $3)
+                        OR (sale_date IS NULL AND EXTRACT(MONTH FROM (created_at AT TIME ZONE 'Asia/Kolkata')) = $2 AND EXTRACT(YEAR FROM (created_at AT TIME ZONE 'Asia/Kolkata')) = $3)
+                      )
+                ), 0) +
+                COALESCE((
+                    SELECT SUM(p.payable_amount)
+                    FROM proforma_invoices p
+                    WHERE p.assigned_to = $1
+                      AND UPPER(p.status) = 'PAID'
+                      AND (p.quotation_id IS NULL OR NOT EXISTS (SELECT 1 FROM sales s WHERE s.quotation_id = p.quotation_id))
+                      AND EXTRACT(MONTH FROM (p.created_at AT TIME ZONE 'Asia/Kolkata')) = $2
+                      AND EXTRACT(YEAR FROM (p.created_at AT TIME ZONE 'Asia/Kolkata')) = $3
+                ), 0) AS total_sales
         `;
         const salesRes = await pool.query(salesQuery, [userId, month, year]);
         let total = Number(salesRes.rows[0]?.total_sales) || 0;
@@ -120,14 +152,6 @@ async function getAchievedSales(userId, month, year, startDate = null, endDate =
             total = Number(dealsRes.rows[0]?.total_deals) || 0;
         }
 
-        if (total === 0) {
-            const allDeals = await pool.query(
-                `SELECT COALESCE(SUM(amount), 0) AS total_deals FROM deals WHERE assigned_to = $1 AND stage = 'CLOSED_WON'`,
-                [userId]
-            );
-            total = Number(allDeals.rows[0]?.total_deals) || 0;
-        }
-
         return total;
     } catch (err) {
         console.error("Error calculating achieved sales:", err.message);
@@ -136,13 +160,97 @@ async function getAchievedSales(userId, month, year, startDate = null, endDate =
 }
 
 /**
+ * Single shared compensation + target snapshot used by both
+ * Salary/Target endpoints and the Salesperson Dashboard.
+ * Does NOT fabricate defaults when no salary_profiles row exists.
+ */
+async function buildCompensationSnapshot(userId, profileRow, month, year) {
+    const achievedSales = await getAchievedSales(
+        userId,
+        month,
+        year,
+        profileRow?.target_start_date || null,
+        profileRow?.target_end_date || null
+    );
+
+    if (!profileRow) {
+        return {
+            configured: false,
+            salary: {
+                basicSalary: 0,
+                allowances: 0,
+                deductions: 0,
+                netBaseSalary: 0,
+                fixedBonus: 0
+            },
+            target: {
+                month,
+                year,
+                targetStartDate: null,
+                targetEndDate: null,
+                targetAmount: 0,
+                achievedSales,
+                completionRate: 0,
+                status: "Not Set",
+                tier: "UNCONFIGURED",
+                incentivePercent: 0,
+                earnedBonus: 0,
+                acceleratorAmount: 0
+            },
+            totalProjectedPayout: 0
+        };
+    }
+
+    const targetAmount = Number(profileRow.target_amount) || 0;
+    const incentivePercent =
+        profileRow.incentive_percent !== undefined && profileRow.incentive_percent !== null
+            ? Number(profileRow.incentive_percent) || 0
+            : 0;
+    const fixedBonus = Number(profileRow.bonus) || 0;
+
+    const bonusCalc = calculateBonus(achievedSales, targetAmount, incentivePercent, fixedBonus);
+
+    const basic = Number(profileRow.basic_salary) || 0;
+    const allowances = Number(profileRow.allowances) || 0;
+    const deductions = Number(profileRow.deductions) || 0;
+    const netBase = Math.max(0, basic + allowances - deductions);
+    const totalProjectedPayout = Math.max(0, netBase + bonusCalc.earnedBonus);
+
+    return {
+        configured: true,
+        salary: {
+            basicSalary: basic,
+            allowances,
+            deductions,
+            netBaseSalary: netBase,
+            fixedBonus
+        },
+        target: {
+            month,
+            year,
+            targetStartDate: profileRow.target_start_date || null,
+            targetEndDate: profileRow.target_end_date || null,
+            targetAmount,
+            achievedSales,
+            completionRate: bonusCalc.completionRate,
+            status: bonusCalc.status,
+            tier: bonusCalc.tier,
+            incentivePercent,
+            earnedBonus: bonusCalc.earnedBonus,
+            acceleratorAmount: bonusCalc.acceleratorAmount
+        },
+        totalProjectedPayout
+    };
+}
+
+/**
  * GET /api/salaries (ADMIN ONLY)
  */
 const getSalaryProfiles = async (req, res) => {
     try {
-        const now = new Date();
-        const currentMonth = Number(req.query.month) || (now.getMonth() + 1);
-        const currentYear = Number(req.query.year) || now.getFullYear();
+        const istNow = new Date(Date.now() + 5.5 * 60 * 60 * 1000);
+        const currentMonth = Number(req.query?.month) || (istNow.getUTCMonth() + 1);
+        const currentYear = Number(req.query?.year) || istNow.getUTCFullYear();
 
         const usersQuery = `
             SELECT u.id, u.name, u.email, u.status, r.name AS role
@@ -160,41 +268,15 @@ const getSalaryProfiles = async (req, res) => {
                 [user.id]
             );
 
-            let p = profileRes.rows[0];
-            if (!p) {
-                p = {
-                    user_id: user.id,
-                    basic_salary: 40000,
-                    allowances: 5000,
-                    deductions: 2000,
-                    bonus: 0,
-                    incentive_percent: 5,
-                    target_amount: 300000,
-                    target_month: currentMonth,
-                    target_year: currentYear
-                };
-            }
-
-            const achievedSales = await getAchievedSales(
+            const snapshot = await buildCompensationSnapshot(
                 user.id,
+                profileRes.rows[0] || null,
                 currentMonth,
-                currentYear,
-                p.target_start_date,
-                p.target_end_date
+                currentYear
             );
-            const targetAmount = Number(p.target_amount) || 0;
-            const incentivePercent = Number(p.incentive_percent) || 5;
-            const fixedBonus = Number(p.bonus) || 0;
-
-            const bonusCalc = calculateBonus(achievedSales, targetAmount, incentivePercent, fixedBonus);
-
-            const basic = Number(p.basic_salary) || 0;
-            const allowances = Number(p.allowances) || 0;
-            const deductions = Number(p.deductions) || 0;
-            const netBase = basic + allowances - deductions;
-            const totalProjectedPayout = netBase + bonusCalc.earnedBonus;
 
             profiles.push({
+                configured: snapshot.configured,
                 user: {
                     id: user.id,
                     name: user.name,
@@ -202,28 +284,9 @@ const getSalaryProfiles = async (req, res) => {
                     role: user.role,
                     status: user.status
                 },
-                salary: {
-                    basicSalary: basic,
-                    allowances,
-                    deductions,
-                    netBaseSalary: netBase,
-                    fixedBonus
-                },
-                target: {
-                    month: currentMonth,
-                    year: currentYear,
-                    targetStartDate: p.target_start_date || null,
-                    targetEndDate: p.target_end_date || null,
-                    targetAmount,
-                    achievedSales,
-                    completionRate: bonusCalc.completionRate,
-                    status: bonusCalc.status,
-                    tier: bonusCalc.tier,
-                    incentivePercent,
-                    earnedBonus: bonusCalc.earnedBonus,
-                    acceleratorAmount: bonusCalc.acceleratorAmount
-                },
-                totalProjectedPayout
+                salary: snapshot.salary,
+                target: snapshot.target,
+                totalProjectedPayout: snapshot.totalProjectedPayout
             });
         }
 
@@ -244,9 +307,9 @@ const getSalaryProfiles = async (req, res) => {
 const getMySalaryProfile = async (req, res) => {
     try {
         const userId = req.user.id;
-        const now = new Date();
-        const currentMonth = Number(req.query.month) || (now.getMonth() + 1);
-        const currentYear = Number(req.query.year) || now.getFullYear();
+        const istNow = new Date(Date.now() + 5.5 * 60 * 60 * 1000);
+        const currentMonth = Number(req.query?.month) || (istNow.getUTCMonth() + 1);
+        const currentYear = Number(req.query?.year) || istNow.getUTCFullYear();
 
         const userRes = await pool.query(
             `SELECT u.id, u.name, u.email, r.name AS role, u.status
@@ -266,43 +329,17 @@ const getMySalaryProfile = async (req, res) => {
             [userId]
         );
 
-        let p = profileRes.rows[0];
-        if (!p) {
-            p = {
-                user_id: userId,
-                basic_salary: 45000,
-                allowances: 6000,
-                deductions: 2000,
-                bonus: 0,
-                incentive_percent: 5,
-                target_amount: 400000,
-                target_month: currentMonth,
-                target_year: currentYear
-            };
-        }
-
-        const achievedSales = await getAchievedSales(
+        const snapshot = await buildCompensationSnapshot(
             userId,
+            profileRes.rows[0] || null,
             currentMonth,
-            currentYear,
-            p.target_start_date,
-            p.target_end_date
+            currentYear
         );
-        const targetAmount = Number(p.target_amount) || 0;
-        const incentivePercent = Number(p.incentive_percent) || 5;
-        const fixedBonus = Number(p.bonus) || 0;
-
-        const bonusCalc = calculateBonus(achievedSales, targetAmount, incentivePercent, fixedBonus);
-
-        const basic = Number(p.basic_salary) || 0;
-        const allowances = Number(p.allowances) || 0;
-        const deductions = Number(p.deductions) || 0;
-        const netBase = basic + allowances - deductions;
-        const totalProjectedPayout = netBase + bonusCalc.earnedBonus;
 
         return res.status(200).json({
             success: true,
             data: {
+                configured: snapshot.configured,
                 user: {
                     id: user.id,
                     name: user.name,
@@ -310,28 +347,9 @@ const getMySalaryProfile = async (req, res) => {
                     role: user.role,
                     status: user.status
                 },
-                salary: {
-                    basicSalary: basic,
-                    allowances,
-                    deductions,
-                    netBaseSalary: netBase,
-                    fixedBonus
-                },
-                target: {
-                    month: currentMonth,
-                    year: currentYear,
-                    targetStartDate: p.target_start_date || null,
-                    targetEndDate: p.target_end_date || null,
-                    targetAmount,
-                    achievedSales,
-                    completionRate: bonusCalc.completionRate,
-                    status: bonusCalc.status,
-                    tier: bonusCalc.tier,
-                    incentivePercent,
-                    earnedBonus: bonusCalc.earnedBonus,
-                    acceleratorAmount: bonusCalc.acceleratorAmount
-                },
-                totalProjectedPayout
+                salary: snapshot.salary,
+                target: snapshot.target,
+                totalProjectedPayout: snapshot.totalProjectedPayout
             }
         });
     } catch (error) {
@@ -486,13 +504,43 @@ const getSalaryData = async (userId, month, year) => {
     const unpaidLeave = numeric(leaveResult.rows[0].unpaid_leave);
     const achievedResult = targetPeriod === "WEEKLY"
         ? await pool.query(
-            `SELECT COALESCE(SUM(final_amount), 0) AS achieved_sales FROM sales
-             WHERE assigned_to = $1 AND sale_date >= $2::date AND sale_date < ($2::date + INTERVAL '7 days')`,
+            `SELECT
+                COALESCE((
+                    SELECT SUM(CASE WHEN UPPER(payment_status) IN ('CANCELLED', 'REFUNDED') THEN 0 ELSE COALESCE(amount_paid, 0) + COALESCE(advance_credit, 0) END)
+                    FROM sales
+                    WHERE assigned_to = $1
+                      AND COALESCE(sale_date, (created_at AT TIME ZONE 'Asia/Kolkata')::date) >= $2::date
+                      AND COALESCE(sale_date, (created_at AT TIME ZONE 'Asia/Kolkata')::date) < ($2::date + INTERVAL '7 days')
+                ), 0) +
+                COALESCE((
+                    SELECT SUM(p.payable_amount)
+                    FROM proforma_invoices p
+                    WHERE p.assigned_to = $1 AND UPPER(p.status) = 'PAID'
+                      AND (p.quotation_id IS NULL OR NOT EXISTS (SELECT 1 FROM sales s WHERE s.quotation_id = p.quotation_id))
+                      AND (p.created_at AT TIME ZONE 'Asia/Kolkata')::date >= $2::date
+                      AND (p.created_at AT TIME ZONE 'Asia/Kolkata')::date < ($2::date + INTERVAL '7 days')
+                ), 0) AS achieved_sales`,
             [userId, profile.target_week_start]
         )
         : await pool.query(
-            `SELECT COALESCE(SUM(final_amount), 0) AS achieved_sales FROM sales
-             WHERE assigned_to = $1 AND EXTRACT(MONTH FROM sale_date) = $2 AND EXTRACT(YEAR FROM sale_date) = $3`,
+            `SELECT
+                COALESCE((
+                    SELECT SUM(CASE WHEN UPPER(payment_status) IN ('CANCELLED', 'REFUNDED') THEN 0 ELSE COALESCE(amount_paid, 0) + COALESCE(advance_credit, 0) END)
+                    FROM sales
+                    WHERE assigned_to = $1
+                      AND (
+                        (EXTRACT(MONTH FROM sale_date) = $2 AND EXTRACT(YEAR FROM sale_date) = $3)
+                        OR (sale_date IS NULL AND EXTRACT(MONTH FROM (created_at AT TIME ZONE 'Asia/Kolkata')) = $2 AND EXTRACT(YEAR FROM (created_at AT TIME ZONE 'Asia/Kolkata')) = $3)
+                      )
+                ), 0) +
+                COALESCE((
+                    SELECT SUM(p.payable_amount)
+                    FROM proforma_invoices p
+                    WHERE p.assigned_to = $1 AND UPPER(p.status) = 'PAID'
+                      AND (p.quotation_id IS NULL OR NOT EXISTS (SELECT 1 FROM sales s WHERE s.quotation_id = p.quotation_id))
+                      AND EXTRACT(MONTH FROM (p.created_at AT TIME ZONE 'Asia/Kolkata')) = $2
+                      AND EXTRACT(YEAR FROM (p.created_at AT TIME ZONE 'Asia/Kolkata')) = $3
+                ), 0) AS achieved_sales`,
             [userId, targetMonth + 1, targetYear]
         );
     const achievedSales = Number(achievedResult.rows[0].achieved_sales || 0);
@@ -685,6 +733,9 @@ const updateRecordStatus = async (req, res) => {
 };
 
 module.exports = {
+    calculateBonus,
+    getAchievedSales,
+    buildCompensationSnapshot,
     getSalaryProfiles,
     getMySalaryProfile,
     updateSalaryProfile,

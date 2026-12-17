@@ -201,6 +201,19 @@ const createProforma = async (req, res) => {
             ]
         );
 
+        if (resolvedLeadId && ["SENT", "PAID"].includes(normalizedStatus)) {
+            await pool.query(
+                `UPDATE leads
+                 SET status = CASE
+                     WHEN UPPER(status) IN ('NEW', 'REFERENCED', 'ADMIN', 'FORWARDED', 'IN_PROGRESS', 'CONTACTED', 'QUALIFIED', 'PROPOSAL', 'QUOTATION_SENT', 'PO_RECEIVED') THEN 'ORDER_CONFIRMED'
+                     ELSE status
+                 END,
+                 updated_at = CURRENT_TIMESTAMP
+                 WHERE id = $1`,
+                [resolvedLeadId]
+            );
+        }
+
         return res.status(201).json({
             success: true,
             message: "Proforma invoice created successfully",
@@ -230,6 +243,19 @@ const updateProformaStatus = async (req, res) => {
 
         if (result.rows.length === 0) {
             return res.status(404).json({ success: false, message: "Proforma invoice not found" });
+        }
+
+        if (result.rows[0].lead_id && ["SENT", "PAID"].includes(nextStatus)) {
+            await pool.query(
+                `UPDATE leads
+                 SET status = CASE
+                     WHEN UPPER(status) IN ('NEW', 'REFERENCED', 'ADMIN', 'FORWARDED', 'IN_PROGRESS', 'CONTACTED', 'QUALIFIED', 'PROPOSAL', 'QUOTATION_SENT', 'PO_RECEIVED') THEN 'ORDER_CONFIRMED'
+                     ELSE status
+                 END,
+                 updated_at = CURRENT_TIMESTAMP
+                 WHERE id = $1`,
+                [result.rows[0].lead_id]
+            );
         }
 
         return res.status(200).json({

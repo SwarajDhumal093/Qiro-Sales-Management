@@ -18,7 +18,7 @@ const getDashboardReport = async (req, res) => {
                 (SELECT COUNT(*) FROM deals WHERE UPPER(stage) = 'CLOSED_WON'${scope}) AS won_deals,
                 (SELECT COUNT(*) FROM deals WHERE UPPER(stage) = 'CLOSED_LOST'${scope}) AS lost_deals,
                 (SELECT COUNT(*) FROM sales WHERE TRUE${scope}) AS total_sales,
-                (SELECT COALESCE(SUM(CASE WHEN UPPER(payment_status) IN ('CANCELLED', 'REFUNDED') THEN 0 ELSE amount_paid END), 0)
+                (SELECT COALESCE(SUM(CASE WHEN UPPER(payment_status) IN ('CANCELLED', 'REFUNDED') THEN 0 ELSE COALESCE(amount_paid, 0) + COALESCE(advance_credit, 0) END), 0)
                  FROM sales WHERE TRUE${scope}) AS total_revenue,
                 (SELECT COUNT(*) FROM follow_ups WHERE completed_at IS NULL${scope}) AS pending_follow_ups,
                 (SELECT COUNT(*) FROM follow_ups
@@ -40,7 +40,7 @@ const getDashboardReport = async (req, res) => {
                     COUNT(DISTINCT d.id) FILTER (WHERE UPPER(d.stage) = 'CLOSED_WON')::INTEGER AS won_deals,
                     COUNT(DISTINCT c.id)::INTEGER AS total_customers,
                     COUNT(DISTINCT s.id)::INTEGER AS total_sales,
-                    COALESCE((SELECT SUM(CASE WHEN UPPER(sale.payment_status) IN ('CANCELLED', 'REFUNDED') THEN 0 ELSE sale.amount_paid END)
+                    COALESCE((SELECT SUM(CASE WHEN UPPER(sale.payment_status) IN ('CANCELLED', 'REFUNDED') THEN 0 ELSE COALESCE(sale.amount_paid, 0) + COALESCE(sale.advance_credit, 0) END)
                               FROM sales sale WHERE sale.assigned_to = u.id), 0) AS total_revenue,
                     COUNT(DISTINCT f.id) FILTER (WHERE f.completed_at IS NULL)::INTEGER AS pending_follow_ups,
                     COUNT(DISTINCT f.id) FILTER (WHERE f.completed_at IS NOT NULL)::INTEGER AS completed_follow_ups
@@ -174,9 +174,9 @@ const getSalesReport = async (req, res) => {
 
                 COALESCE(SUM(tax), 0) AS total_tax,
 
-                COALESCE(SUM(CASE WHEN UPPER(payment_status) IN ('CANCELLED', 'REFUNDED') THEN 0 ELSE amount_paid END), 0) AS total_revenue,
+                COALESCE(SUM(CASE WHEN UPPER(payment_status) IN ('CANCELLED', 'REFUNDED') THEN 0 ELSE COALESCE(amount_paid, 0) + COALESCE(advance_credit, 0) END), 0) AS total_revenue,
 
-                COALESCE(SUM(CASE WHEN UPPER(payment_status) IN ('CANCELLED', 'REFUNDED') THEN 0 ELSE amount_paid END), 0) AS total_collected,
+                COALESCE(SUM(CASE WHEN UPPER(payment_status) IN ('CANCELLED', 'REFUNDED') THEN 0 ELSE COALESCE(amount_paid, 0) + COALESCE(advance_credit, 0) END), 0) AS total_collected,
 
                 COALESCE(SUM(balance_due), 0) AS total_outstanding,
 
@@ -188,7 +188,7 @@ const getSalesReport = async (req, res) => {
             SELECT
                 payment_status,
                 COUNT(*) AS count,
-                COALESCE(SUM(CASE WHEN UPPER(payment_status) IN ('CANCELLED', 'REFUNDED') THEN 0 ELSE amount_paid END), 0) AS amount
+                COALESCE(SUM(CASE WHEN UPPER(payment_status) IN ('CANCELLED', 'REFUNDED') THEN 0 ELSE COALESCE(amount_paid, 0) + COALESCE(advance_credit, 0) END), 0) AS amount
             FROM sales
             GROUP BY payment_status
             ORDER BY count DESC
@@ -198,7 +198,7 @@ const getSalesReport = async (req, res) => {
             SELECT
                 payment_method,
                 COUNT(*) AS count,
-                COALESCE(SUM(CASE WHEN UPPER(payment_status) IN ('CANCELLED', 'REFUNDED') THEN 0 ELSE amount_paid END), 0) AS amount
+                COALESCE(SUM(CASE WHEN UPPER(payment_status) IN ('CANCELLED', 'REFUNDED') THEN 0 ELSE COALESCE(amount_paid, 0) + COALESCE(advance_credit, 0) END), 0) AS amount
             FROM sales
             GROUP BY payment_method
             ORDER BY count DESC
@@ -251,7 +251,7 @@ const getPerformanceReport = async (req, res) => {
 
                 COUNT(DISTINCT s.id) AS total_sales,
 
-                COALESCE((SELECT SUM(CASE WHEN UPPER(sale.payment_status) IN ('CANCELLED', 'REFUNDED') THEN 0 ELSE sale.amount_paid END)
+                COALESCE((SELECT SUM(CASE WHEN UPPER(sale.payment_status) IN ('CANCELLED', 'REFUNDED') THEN 0 ELSE COALESCE(sale.amount_paid, 0) + COALESCE(sale.advance_credit, 0) END)
                           FROM sales sale WHERE sale.assigned_to = u.id), 0) AS total_revenue
 
             FROM users u
@@ -440,7 +440,7 @@ const getSalesPersonPerformance = async (req, res) => {
                     `
                     SELECT
                         COUNT(*) AS total_sales,
-                        COALESCE(SUM(CASE WHEN UPPER(payment_status) IN ('CANCELLED', 'REFUNDED') THEN 0 ELSE amount_paid END), 0) AS total_revenue
+                        COALESCE(SUM(CASE WHEN UPPER(payment_status) IN ('CANCELLED', 'REFUNDED') THEN 0 ELSE COALESCE(amount_paid, 0) + COALESCE(advance_credit, 0) END), 0) AS total_revenue
                     FROM sales
                     WHERE assigned_to = $1
                     `,

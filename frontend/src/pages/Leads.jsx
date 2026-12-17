@@ -176,6 +176,24 @@ export function LeadForm({ open, mode, lead, users, sources, defaultStatus, curr
             <option value="NOT_CONNECTED">Not Connected</option>
           </Select>
         </Field>
+        <Field label="Lead interest" required>
+          <Select
+            name="temperature"
+            defaultValue={
+              raw.temperature
+                ? String(raw.temperature).toUpperCase()
+                : mode === "edit"
+                  ? leadTemperature(lead).toUpperCase()
+                  : ""
+            }
+            required
+          >
+            <option value="" disabled>Select lead interest</option>
+            <option value="HOT">Hot</option>
+            <option value="WARM">Warm</option>
+            <option value="COLD">Cold</option>
+          </Select>
+        </Field>
         {mode === "create" && isAdmin ? (
           <Field label="Assigned to">
             <Select name="assigned_to" defaultValue={raw.assigned_to ?? ""}>

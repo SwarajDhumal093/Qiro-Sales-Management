@@ -1,4 +1,5 @@
 const pool = require("../config/db");
+const { buildCompensationSnapshot } = require("./salaryController");
 const TEMPERATURES = ["HOT", "WARM", "COLD"];
 
 const getDashboard = async (req, res) => {
@@ -42,31 +43,17 @@ const getDashboard = async (req, res) => {
 const getSalespersonDashboard = async (req, res) => {
     try {
         const userId = req.user.id;
-        const now = new Date();
-        const currentMonth = now.getMonth() + 1;
-        const currentYear = now.getFullYear();
+        const istNow = new Date(Date.now() + 5.5 * 60 * 60 * 1000);
+        const currentMonth = istNow.getUTCMonth() + 1;
+        const currentYear = istNow.getUTCFullYear();
         const days = [7,30,60,90].includes(Number(req.query.period)) ? Number(req.query.period) : null;
         const chartPeriod = days ? (days <= 30 ? "day" : "week") : req.query.period === "monthly" ? "month" : "week";
         const bucketCount = chartPeriod === "month" ? 6 : 8;
 
-        const [profileResult, achievementResult, countsResult, trendResult, temperatureResult] =
+        const [profileResult, countsResult, trendResult, temperatureResult] =
             await Promise.all([
                 pool.query(
-                    `SELECT basic_salary, allowances, deductions, bonus, incentive,
-                            target_amount, target_month, target_year, target_period
-                     FROM salary_profiles WHERE user_id = $1`,
-                    [userId]
-                ),
-                pool.query(
-                    `WITH sales_total AS (
-                        SELECT COALESCE(SUM(CASE WHEN UPPER(payment_status) IN ('CANCELLED', 'REFUNDED') THEN 0 ELSE amount_paid END), 0) AS amount
-                        FROM sales
-                        WHERE assigned_to = $1
-                          AND COALESCE(sale_date::timestamp, created_at) >= date_trunc('month', CURRENT_DATE)
-                          AND COALESCE(sale_date::timestamp, created_at) < date_trunc('month', CURRENT_DATE) + INTERVAL '1 month'
-                    )
-                    SELECT sales_total.amount
-                    FROM sales_total`,
+                    `SELECT * FROM salary_profiles WHERE user_id = $1`,
                     [userId]
                 ),
                 pool.query(
@@ -177,25 +164,15 @@ const getSalespersonDashboard = async (req, res) => {
                 )
             ]);
 
-        const profile = profileResult.rows[0] || {};
-        const currentTarget = Number(profile.target_month) === currentMonth &&
-            Number(profile.target_year) === currentYear &&
-            String(profile.target_period || "MONTHLY").toUpperCase() === "MONTHLY"
-            ? Number(profile.target_amount) || 0
-            : 0;
-        const achievedTarget = Number(achievementResult.rows[0]?.amount) || 0;
-        const earnedCommission = currentTarget > 0 && achievedTarget >= currentTarget
-            ? currentTarget * 0.02
-            : 0;
-        const currentSalary = Math.max(
-            0,
-            (Number(profile.basic_salary) || 0) +
-            (Number(profile.allowances) || 0) +
-            (Number(profile.bonus) || 0) +
-            (Number(profile.incentive) || 0) -
-            (Number(profile.deductions) || 0) +
-            earnedCommission
+        const comp = await buildCompensationSnapshot(
+            userId,
+            profileResult.rows[0] || null,
+            currentMonth,
+            currentYear
         );
+        const currentTarget = comp.target.targetAmount;
+        const achievedTarget = comp.target.achievedSales;
+        const currentSalary = comp.totalProjectedPayout;
         const counts = countsResult.rows[0] || {};
         const temperatureCounts = new Map(
             temperatureResult.rows.map((row) => [row.temperature, Number(row.count) || 0])

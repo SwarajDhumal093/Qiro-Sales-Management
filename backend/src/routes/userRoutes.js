@@ -3,6 +3,7 @@ const express = require("express");
 const {
     getStaffRegistrationRequests,
     approveStaffRegistrationRequest,
+    rejectStaffRegistrationRequest,
     getRoles,
     createUser,
     getUsers,
@@ -33,6 +34,13 @@ router.post(
     authenticate,
     authorize("ADMIN"),
     approveStaffRegistrationRequest
+);
+
+router.post(
+    "/staff-requests/:id/reject",
+    authenticate,
+    authorize("ADMIN"),
+    rejectStaffRegistrationRequest
 );
 
 router.get(

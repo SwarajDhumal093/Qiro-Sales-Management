@@ -1,13 +1,14 @@
 import { useState } from "react";
-import { ArrowLeft, CheckCircle2 } from "lucide-react";
+import { ArrowLeft, CheckCircle2, Eye, EyeOff } from "lucide-react";
 import { Link } from "react-router-dom";
-import { Field, Input, PrimaryButton } from "../components/crm/form";
+import { Field, Input, PrimaryButton, Select } from "../components/crm/form";
 import { api } from "../lib/api";
 
 export default function StaffSignup() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [submitted, setSubmitted] = useState(false);
+  const [showPassword, setShowPassword] = useState(false);
 
   const submit = async (event) => {
     event.preventDefault();
@@ -20,7 +21,10 @@ export default function StaffSignup() {
         "/auth/staff-requests",
         {
           fullName: String(formData.get("fullName") ?? "").trim(),
-          phone: String(formData.get("phone") ?? "").trim()
+          phone: String(formData.get("phone") ?? "").trim(),
+          email: String(formData.get("email") ?? "").trim().toLowerCase(),
+          password: String(formData.get("password") ?? ""),
+          role: String(formData.get("role") ?? "SALES_PERSON").trim()
         },
         { auth: false }
       );
@@ -46,8 +50,8 @@ export default function StaffSignup() {
               </span>
               <h1 className="mt-5 font-display text-2xl font-extrabold">Request received</h1>
               <p className="mx-auto mt-3 max-w-md text-sm leading-6 text-muted-foreground">
-                Your salesperson access request is awaiting administrator approval. Login credentials will be
-                created only after your request is approved.
+                Your staff access request is awaiting administrator review. Once approved, you can sign in using your
+                registered mail id and password.
               </p>
               <Link to="/login" className="mt-6 inline-flex text-sm font-bold text-primary hover:underline">
                 Go to staff login
@@ -55,15 +59,15 @@ export default function StaffSignup() {
             </div>
           ) : (
             <>
-              <p className="text-xs font-bold uppercase tracking-[0.14em] text-primary">Salesperson onboarding</p>
+              <p className="text-xs font-bold uppercase tracking-[0.14em] text-primary">Staff onboarding</p>
               <h1 className="mt-2 font-display text-3xl font-extrabold">Request staff access</h1>
               <p className="mt-3 text-sm leading-6 text-muted-foreground">
-                Submit your details for review. An administrator will approve your request and provision your
-                login credentials.
+                Submit your details for review. An administrator can accept or reject your request before activating
+                your account.
               </p>
 
               <form className="mt-7 space-y-5" onSubmit={submit}>
-                <Field label="Full name" required>
+                <Field label="Full Name" required>
                   <Input
                     name="fullName"
                     required
@@ -74,7 +78,7 @@ export default function StaffSignup() {
                   />
                 </Field>
                 <Field
-                  label="Phone number"
+                  label="Mobile number"
                   required
                   hint="Enter 8–15 digits. You may include your country code."
                 >
@@ -90,8 +94,48 @@ export default function StaffSignup() {
                     placeholder="+91 98765 43210"
                   />
                 </Field>
-                <Field label="Role">
-                  <Input value="Salesperson" readOnly aria-readonly="true" />
+                <Field label="Mail id" required>
+                  <Input
+                    name="email"
+                    type="email"
+                    required
+                    maxLength={255}
+                    autoComplete="email"
+                    placeholder="you@qiro.in"
+                  />
+                </Field>
+                <Field
+                  label="Password"
+                  required
+                  hint="Use at least 8 characters. Your password is encrypted before it is stored."
+                >
+                  <div className="relative flex items-center">
+                    <Input
+                      name="password"
+                      type={showPassword ? "text" : "password"}
+                      required
+                      minLength={8}
+                      maxLength={72}
+                      autoComplete="new-password"
+                      placeholder="Create a password"
+                      className="pr-11"
+                    />
+                    <button
+                      type="button"
+                      aria-label={showPassword ? "Hide password" : "Show password"}
+                      aria-pressed={showPassword}
+                      onClick={() => setShowPassword((value) => !value)}
+                      className="absolute right-2 inline-flex size-8 items-center justify-center rounded-lg text-muted-foreground hover:bg-muted hover:text-foreground"
+                    >
+                      {showPassword ? <EyeOff className="size-4" aria-hidden="true" /> : <Eye className="size-4" aria-hidden="true" />}
+                    </button>
+                  </div>
+                </Field>
+                <Field label="Role" required>
+                  <Select name="role" defaultValue="SALES_PERSON" required>
+                    <option value="SALES_PERSON">Sales Person</option>
+                    <option value="ADMIN">Admin</option>
+                  </Select>
                 </Field>
 
                 {error && (

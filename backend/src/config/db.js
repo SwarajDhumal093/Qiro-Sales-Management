@@ -357,7 +357,28 @@ module.exports.initSalesGstSchema = initSalesGstSchema;
 const initTimezoneSchema = async () => {};
 module.exports.initTimezoneSchema = initTimezoneSchema;
 
+let staffRequestSchemaPromise = null;
+const ensureStaffRegistrationColumns = async () => {
+    if (!staffRequestSchemaPromise) {
+        staffRequestSchemaPromise = (async () => {
+            await pool.query(`
+                ALTER TABLE staff_registration_requests
+                    ADD COLUMN IF NOT EXISTS email VARCHAR(255),
+                    ADD COLUMN IF NOT EXISTS password_hash TEXT;
+                ALTER TABLE staff_registration_requests DROP CONSTRAINT IF EXISTS staff_registration_requests_role_check;
+                ALTER TABLE staff_registration_requests
+                    ADD CONSTRAINT staff_registration_requests_role_check CHECK (role IN ('SALES_PERSON', 'ADMIN'));
+            `);
+        })().catch((err) => {
+            staffRequestSchemaPromise = null;
+            throw err;
+        });
+    }
+    return staffRequestSchemaPromise;
+};
+
 const initStaffRegistrationSchema = async () => {
+    await ensureStaffRegistrationColumns();
     if (usingSupabaseRest) return;
     await pool.query(`
         ALTER TABLE users ADD COLUMN IF NOT EXISTS username VARCHAR(32);
@@ -366,7 +387,9 @@ const initStaffRegistrationSchema = async () => {
     `);
 };
 
+pool.ensureStaffRegistrationColumns = ensureStaffRegistrationColumns;
 module.exports.initStaffRegistrationSchema = initStaffRegistrationSchema;
+module.exports.ensureStaffRegistrationColumns = ensureStaffRegistrationColumns;
 
 const initLeadPipelineSchema = async () => {
     if (usingSupabaseRest) return;

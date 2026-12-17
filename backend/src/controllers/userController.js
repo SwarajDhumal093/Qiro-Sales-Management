@@ -4,8 +4,9 @@ const MANAGED_ROLES = ["ADMIN", "SALES_PERSON"];
 
 const getStaffRegistrationRequests = async (_req, res) => {
     try {
+        await pool.ensureStaffRegistrationColumns();
         const result = await pool.query(
-            `SELECT id, full_name, phone, role, status, created_at
+            `SELECT id, full_name, phone, email, role, status, created_at
              FROM staff_registration_requests
              WHERE status = 'PENDING'
              ORDER BY created_at ASC`
@@ -26,37 +27,21 @@ const getStaffRegistrationRequests = async (_req, res) => {
 
 const approveStaffRegistrationRequest = async (req, res) => {
     const requestId = Number(req.params.id);
-    const username = typeof req.body?.username === "string"
-        ? req.body.username.trim().toLowerCase()
-        : "";
-    const password = typeof req.body?.password === "string" ? req.body.password : "";
 
     if (!Number.isInteger(requestId) || requestId < 1) {
         return res.status(400).json({ success: false, message: "Invalid request ID" });
-    }
-    if (!/^[a-z0-9._-]{3,32}$/.test(username)) {
-        return res.status(400).json({
-            success: false,
-            message: "Username must be 3–32 characters using letters, numbers, dots, underscores or hyphens"
-        });
-    }
-    if (password.length < 8 || Buffer.byteLength(password, "utf8") > 72) {
-        return res.status(400).json({
-            success: false,
-            message: "Password must be at least 8 characters and no more than 72 bytes"
-        });
     }
 
     let client;
     let transactionStarted = false;
     try {
-        const passwordHash = await bcrypt.hash(password, 10);
+        await pool.ensureStaffRegistrationColumns();
         client = await pool.connect();
         await client.query("BEGIN");
         transactionStarted = true;
 
         const requestResult = await client.query(
-            `SELECT id, full_name, phone, status
+            `SELECT id, full_name, phone, email, password_hash, role, status
              FROM staff_registration_requests
              WHERE id = $1
              FOR UPDATE`,
@@ -81,35 +66,48 @@ const approveStaffRegistrationRequest = async (req, res) => {
             });
         }
 
+        const email = typeof request.email === "string" ? request.email.trim().toLowerCase() : "";
+        if (!email || !request.password_hash) {
+            await client.query("ROLLBACK");
+            transactionStarted = false;
+            return res.status(400).json({
+                success: false,
+                message: "This request is missing mail id or password from registration"
+            });
+        }
+
         const existingUser = await client.query(
             `SELECT id FROM users
-             WHERE LOWER(COALESCE(username, '')) = $1
-                OR LOWER(COALESCE(email, '')) = $1
+             WHERE LOWER(COALESCE(email, '')) = $1
+                OR LOWER(COALESCE(username, '')) = $1
              LIMIT 1`,
-            [username]
+            [email]
         );
         if (existingUser.rows.length > 0) {
             await client.query("ROLLBACK");
             transactionStarted = false;
             return res.status(409).json({
                 success: false,
-                message: "That username is already in use"
+                message: "An account with this mail id already exists"
             });
         }
 
+        const requestedRole = String(request.role || "SALES_PERSON").trim().toUpperCase();
+        const targetRole = MANAGED_ROLES.includes(requestedRole) ? requestedRole : "SALES_PERSON";
         const roleResult = await client.query(
-            "SELECT id FROM roles WHERE name = 'SALES_PERSON' LIMIT 1"
+            "SELECT id, name FROM roles WHERE name = $1 LIMIT 1",
+            [targetRole]
         );
         if (roleResult.rows.length === 0) {
-            throw new Error("Sales Person role is not configured");
+            throw new Error(`Role ${targetRole} is not configured`);
         }
 
         const userResult = await client.query(
             `INSERT INTO users
                 (name, email, username, phone, password_hash, role_id, status)
-             VALUES ($1, NULL, $2, $3, $4, $5, 'ACTIVE')
-             RETURNING id, name, username, phone, status`,
-            [request.full_name, username, request.phone, passwordHash, roleResult.rows[0].id]
+             VALUES ($1, $2, NULL, $3, $4, $5, 'ACTIVE')
+             RETURNING id, name, email, username, phone, status`,
+            [request.full_name, email, request.phone, request.password_hash, roleResult.rows[0].id]
         );
 
         await client.query(
@@ -128,7 +126,7 @@ const approveStaffRegistrationRequest = async (req, res) => {
         return res.status(201).json({
             success: true,
             message: "Staff account approved and activated",
-            data: { user: userResult.rows[0] }
+            data: { user: { ...userResult.rows[0], role: roleResult.rows[0].name } }
         });
     } catch (error) {
         if (client && transactionStarted) {
@@ -137,13 +135,83 @@ const approveStaffRegistrationRequest = async (req, res) => {
         if (error.code === "23505") {
             return res.status(409).json({
                 success: false,
-                message: "That username is already in use"
+                message: "An account with this mail id already exists"
             });
         }
         console.error("Approve staff registration request error:", error);
         return res.status(500).json({
             success: false,
             message: "Unable to approve staff request"
+        });
+    } finally {
+        client?.release();
+    }
+};
+
+const rejectStaffRegistrationRequest = async (req, res) => {
+    const requestId = Number(req.params.id);
+
+    if (!Number.isInteger(requestId) || requestId < 1) {
+        return res.status(400).json({ success: false, message: "Invalid request ID" });
+    }
+
+    let client;
+    let transactionStarted = false;
+    try {
+        await pool.ensureStaffRegistrationColumns();
+        client = await pool.connect();
+        await client.query("BEGIN");
+        transactionStarted = true;
+
+        const requestResult = await client.query(
+            `SELECT id, status
+             FROM staff_registration_requests
+             WHERE id = $1
+             FOR UPDATE`,
+            [requestId]
+        );
+        if (requestResult.rows.length === 0) {
+            await client.query("ROLLBACK");
+            transactionStarted = false;
+            return res.status(404).json({
+                success: false,
+                message: "Staff registration request not found"
+            });
+        }
+
+        if (requestResult.rows[0].status !== "PENDING") {
+            await client.query("ROLLBACK");
+            transactionStarted = false;
+            return res.status(409).json({
+                success: false,
+                message: "This staff request has already been reviewed"
+            });
+        }
+
+        await client.query(
+            `UPDATE staff_registration_requests
+             SET status = 'REJECTED',
+                 reviewed_by = $1,
+                 reviewed_at = CURRENT_TIMESTAMP
+             WHERE id = $2`,
+            [req.user.id, requestId]
+        );
+
+        await client.query("COMMIT");
+        transactionStarted = false;
+
+        return res.status(200).json({
+            success: true,
+            message: "Staff registration request rejected"
+        });
+    } catch (error) {
+        if (client && transactionStarted) {
+            await client.query("ROLLBACK");
+        }
+        console.error("Reject staff registration request error:", error);
+        return res.status(500).json({
+            success: false,
+            message: "Unable to reject staff request"
         });
     } finally {
         client?.release();
@@ -788,6 +856,7 @@ const deleteCustomerAccounts = async (req, res) => {
 module.exports = {
     getStaffRegistrationRequests,
     approveStaffRegistrationRequest,
+    rejectStaffRegistrationRequest,
     getRoles,
     createUser,
     getUsers,

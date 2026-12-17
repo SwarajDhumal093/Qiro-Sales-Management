@@ -9,10 +9,17 @@ const register = (_req, res) =>
         message: "Public registration is disabled. Contact an administrator for an account."
     });
 
+const STAFF_REQUEST_ROLES = ["SALES_PERSON", "ADMIN"];
+
 const createStaffRequest = async (req, res) => {
     const name = typeof req.body?.fullName === "string" ? req.body.fullName.trim() : "";
     const phone = typeof req.body?.phone === "string" ? req.body.phone.trim() : "";
     const normalizedPhone = phone.replace(/\D/g, "");
+    const email = typeof req.body?.email === "string" ? req.body.email.trim().toLowerCase() : "";
+    const password = typeof req.body?.password === "string" ? req.body.password : "";
+    const requestedRole = typeof req.body?.role === "string" && req.body.role.trim()
+        ? req.body.role.trim().toUpperCase().replace(/\s+/g, "_")
+        : "SALES_PERSON";
 
     if (name.length < 2 || name.length > 160) {
         return res.status(400).json({
@@ -28,13 +35,65 @@ const createStaffRequest = async (req, res) => {
         });
     }
 
+    if (!email || email.length > 255 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+        return res.status(400).json({
+            success: false,
+            message: "Please enter a valid mail id"
+        });
+    }
+
+    if (password.length < 8 || Buffer.byteLength(password, "utf8") > 72) {
+        return res.status(400).json({
+            success: false,
+            message: "Password must be at least 8 characters and no more than 72 bytes"
+        });
+    }
+
+    if (!STAFF_REQUEST_ROLES.includes(requestedRole)) {
+        return res.status(400).json({
+            success: false,
+            message: "Role must be Sales Person or Admin"
+        });
+    }
+
     try {
+        await pool.ensureStaffRegistrationColumns();
+
+        const existingUser = await pool.query(
+            `SELECT id FROM users
+             WHERE LOWER(COALESCE(email, '')) = $1
+                OR LOWER(COALESCE(username, '')) = $1
+             LIMIT 1`,
+            [email]
+        );
+        if (existingUser.rows.length > 0) {
+            return res.status(409).json({
+                success: false,
+                message: "An account with this mail id already exists"
+            });
+        }
+
+        const existingPending = await pool.query(
+            `SELECT id FROM staff_registration_requests
+             WHERE status = 'PENDING'
+               AND (normalized_phone = $1 OR LOWER(COALESCE(email, '')) = $2)
+             LIMIT 1`,
+            [normalizedPhone, email]
+        );
+        if (existingPending.rows.length > 0) {
+            return res.status(409).json({
+                success: false,
+                message: "A pending request with this mail id or mobile number already exists"
+            });
+        }
+
+        const passwordHash = await bcrypt.hash(password, 10);
         const result = await pool.query(
             `INSERT INTO staff_registration_requests
-                (full_name, phone, normalized_phone)
-             VALUES ($1, $2, $3)
-             RETURNING id, full_name, phone, role, status, created_at`,
-            [name, phone, normalizedPhone]
+                (full_name, phone, normalized_phone, email, password_hash, role)
+             VALUES ($1, $2, $3, $4, $5, $6)
+             RETURNING id, full_name, phone, email, role, status, created_at`,
+            [name, phone, normalizedPhone, email, passwordHash, requestedRole]
         );
 
         return res.status(201).json({
@@ -46,7 +105,7 @@ const createStaffRequest = async (req, res) => {
         if (error.code === "23505") {
             return res.status(409).json({
                 success: false,
-                message: "A request with this phone number is already pending"
+                message: "A request with this mail id or mobile number is already pending"
             });
         }
 

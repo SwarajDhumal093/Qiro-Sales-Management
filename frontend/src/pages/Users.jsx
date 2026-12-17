@@ -1,7 +1,7 @@
 import { useStaffFilter, filterBySalesperson } from "../components/crm/useStaffFilter";
 import { useMemo, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
-import { CheckCircle2, Plus, Target, Trash2 } from "lucide-react";
+import { CheckCircle2, Plus, Target, Trash2, XCircle } from "lucide-react";
 import { AppShell, GhostButton, TableShell, Td, Th } from "../components/crm/AppShell";
 import { Avatar, Chip, initialsOf, statusTone } from "../components/crm/ui-bits";
 import {
@@ -142,51 +142,8 @@ function UserForm({ open, mode, user, roles, onClose }) {
   );
 }
 
-function StaffApprovalModal({ request, onClose, onApproved }) {
-  const submit = async (fd) => {
-    const body = formValues(fd);
-    await crud.users.approveStaffRequest(request.id, body);
-    onApproved(request.full_name);
-  };
-
-  return (
-    <FormModal
-      key={request?.id ?? "staff-approval"}
-      open={Boolean(request)}
-      title={`Approve ${request?.full_name ?? "staff request"}`}
-      description="Set the username and password. The new salesperson account will be activated after approval."
-      submitLabel="Approve and activate"
-      onClose={onClose}
-      onSubmit={submit}
-    >
-      <div className="rounded-xl border border-border bg-muted/40 p-3 text-sm">
-        <p><span className="font-semibold">Phone:</span> {request?.phone}</p>
-        <p className="mt-1"><span className="font-semibold">Role:</span> Sales Person</p>
-      </div>
-      <Field label="Username" required hint="3–32 letters, numbers, dots, underscores or hyphens.">
-        <Input
-          name="username"
-          required
-          minLength={3}
-          maxLength={32}
-          pattern="[A-Za-z0-9._-]{3,32}"
-          autoComplete="username"
-          autoFocus
-        />
-      </Field>
-      <Field label="Password" required hint="Use at least 8 characters. The password is securely hashed before it is stored.">
-        <Input
-          type="password"
-          name="password"
-          required
-          minLength={8}
-          maxLength={72}
-          autoComplete="new-password"
-        />
-      </Field>
-    </FormModal>
-  );
-}
+const roleLabel = (role) =>
+  String(role ?? "SALES_PERSON").toUpperCase() === "ADMIN" ? "Admin" : "Sales Person";
 
 export default function Users() {
   const staff = useStaffFilter();
@@ -194,7 +151,8 @@ export default function Users() {
   const { data: staffRequests, loading: requestsLoading } = useStaffRequests();
   const { roles } = useLookups();
   const [form, setForm] = useState(null);
-  const [approvalRequest, setApprovalRequest] = useState(null);
+  const [reviewingRequestId, setReviewingRequestId] = useState(null);
+  const [requestError, setRequestError] = useState("");
   const [remove, setRemove] = useState(null);
   const [removeCustomerAccounts, setRemoveCustomerAccounts] = useState(false);
   const [query, setQuery] = useState("");
@@ -204,6 +162,24 @@ export default function Users() {
   const setActiveTab = (tab) => setSearchParams(prev => { const next = new URLSearchParams(prev); if (tab === "requests") next.set("tab", "requests"); else next.delete("tab"); return next; });
   const allowedRoles = roles.filter((role) => ["ADMIN", "SALES_PERSON"].includes(String(role.name).toUpperCase()));
   const customerUsers = users.filter((u) => String(u.raw?.role ?? "").toUpperCase() === "CUSTOMER");
+
+  const handleRequestAction = async (request, action) => {
+    setReviewingRequestId(request.id);
+    setRequestError("");
+    try {
+      if (action === "accept") {
+        await crud.users.approveStaffRequest(request.id);
+        setNotice(`${request.full_name} accepted and activated (${roleLabel(request.role)}).`);
+      } else {
+        await crud.users.rejectStaffRequest(request.id);
+        setNotice(`${request.full_name}'s access request was rejected.`);
+      }
+    } catch (err) {
+      setRequestError(err.message || `Unable to ${action} request`);
+    } finally {
+      setReviewingRequestId(null);
+    }
+  };
 
   const rows = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -245,6 +221,7 @@ export default function Users() {
       }
     >
       {notice && <p role="status" className="rounded-xl border border-emerald-500/30 bg-emerald-500/10 p-3.5 text-sm font-semibold text-emerald-600">{notice}</p>}
+      {requestError && <p role="alert" className="rounded-xl border border-destructive/30 bg-destructive/5 p-3.5 text-sm font-semibold text-destructive">{requestError}</p>}
       <div className="admin-staff-toolbar">
         <div className="qiro-filter-bar inline-flex items-center gap-2 rounded-xl border border-border bg-white px-3 py-1.5 shadow-2xs">
           <select
@@ -270,40 +247,61 @@ export default function Users() {
           <thead>
             <tr>
               <Th>Applicant</Th>
-              <Th>Phone</Th>
+              <Th>Mobile number</Th>
+              <Th>Mail id</Th>
               <Th>Role</Th>
               <Th>Requested</Th>
-              <Th />
+              <Th className="text-right">Action</Th>
             </tr>
           </thead>
           <tbody>
             {staffRequests.length === 0 ? (
-              <EmptyRow colSpan={5} message={requestsLoading ? "Loading requests…" : "No pending staff requests"} />
+              <EmptyRow colSpan={6} message={requestsLoading ? "Loading requests…" : "No pending staff requests"} />
             ) : (
-              staffRequests.map((request) => (
-                <tr key={request.id} className="transition-colors hover:bg-muted/50">
-                  <Td>
-                    <div className="flex items-center gap-3">
-                      <Avatar initials={initialsOf(request.full_name)} />
-                      <span className="font-semibold">{request.full_name}</span>
-                    </div>
-                  </Td>
-                  <Td className="text-muted-foreground">{request.phone}</Td>
-                  <Td><Chip tone="info">Sales Person</Chip></Td>
-                  <Td className="text-sm text-muted-foreground">
-                    {new Date(request.created_at).toLocaleDateString("en-IN")}
-                  </Td>
-                  <Td className="text-right">
-                    <button
-                      type="button"
-                      onClick={() => setApprovalRequest(request)}
-                      className="brand-surface inline-flex h-9 items-center gap-2 rounded-lg px-3 text-xs font-bold text-primary-foreground"
-                    >
-                      <CheckCircle2 className="size-4" /> Approve
-                    </button>
-                  </Td>
-                </tr>
-              ))
+              staffRequests.map((request) => {
+                const isBusy = reviewingRequestId === request.id;
+                const isAdminRole = String(request.role ?? "").toUpperCase() === "ADMIN";
+                return (
+                  <tr key={request.id} className="transition-colors hover:bg-muted/50">
+                    <Td>
+                      <div className="flex items-center gap-3">
+                        <Avatar initials={initialsOf(request.full_name)} />
+                        <span className="font-semibold">{request.full_name}</span>
+                      </div>
+                    </Td>
+                    <Td className="text-muted-foreground">{request.phone}</Td>
+                    <Td className="text-muted-foreground">{request.email || "—"}</Td>
+                    <Td>
+                      <Chip tone={isAdminRole ? "primary" : "info"}>
+                        {roleLabel(request.role)}
+                      </Chip>
+                    </Td>
+                    <Td className="text-sm text-muted-foreground">
+                      {new Date(request.created_at).toLocaleDateString("en-IN")}
+                    </Td>
+                    <Td className="text-right">
+                      <div className="inline-flex items-center justify-end gap-2">
+                        <button
+                          type="button"
+                          disabled={reviewingRequestId !== null}
+                          onClick={() => handleRequestAction(request, "accept")}
+                          className="brand-surface inline-flex h-9 items-center gap-1.5 rounded-lg px-3 text-xs font-bold text-primary-foreground disabled:opacity-60"
+                        >
+                          <CheckCircle2 className="size-4" /> {isBusy ? "Processing…" : "Accept"}
+                        </button>
+                        <button
+                          type="button"
+                          disabled={reviewingRequestId !== null}
+                          onClick={() => handleRequestAction(request, "reject")}
+                          className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-destructive/30 bg-destructive/10 px-3 text-xs font-bold text-destructive transition-colors hover:bg-destructive/15 disabled:opacity-60"
+                        >
+                          <XCircle className="size-4" /> Reject
+                        </button>
+                      </div>
+                    </Td>
+                  </tr>
+                );
+              })
             )}
           </tbody>
         </TableShell>
@@ -411,14 +409,6 @@ export default function Users() {
         user={form?.user}
         roles={allowedRoles}
         onClose={() => setForm(null)}
-      />
-      <StaffApprovalModal
-        request={approvalRequest}
-        onClose={() => setApprovalRequest(null)}
-        onApproved={(name) => {
-          setNotice(`${name} approved and activated as a salesperson.`);
-          setApprovalRequest(null);
-        }}
       />
       <ConfirmModal
         open={removeCustomerAccounts}

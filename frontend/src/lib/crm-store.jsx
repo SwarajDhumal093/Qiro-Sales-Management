@@ -757,7 +757,8 @@ export const crud = {
   },
   users: {
     create: (body) => run(api.post("/users", body)),
-    approveStaffRequest: (id, body) => run(api.post(`/users/staff-requests/${id}/approve`, body)),
+    approveStaffRequest: (id) => run(api.post(`/users/staff-requests/${id}/approve`, {})),
+    rejectStaffRequest: (id) => run(api.post(`/users/staff-requests/${id}/reject`, {})),
     update: (id, body) => run(api.put(`/users/${id}`, body)),
     setStatus: (id, status) => run(api.patch(`/users/${id}/status`, { status })),
     setRole: (id, role) => run(api.patch(`/users/${id}/role`, { role })),

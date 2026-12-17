@@ -23,6 +23,7 @@ import Login from "./pages/Login";
 import Landing from "./pages/Landing";
 import StaffSignup from "./pages/StaffSignup";
 import { AuthProvider, RequireAuth, RequireAdmin, useAuth } from "./lib/auth";
+import { LoadingDots } from "./components/crm/ui-bits";
 
 const TITLES = {
   "/": "Qiro CRM — Sales Dashboard",
@@ -51,7 +52,7 @@ function HomeRoute() {
   if (!ready) {
     return (
       <div className="grid min-h-screen place-items-center text-sm text-muted-foreground">
-        Loading your workspace…
+        <LoadingDots label="Loading your workspace" />
       </div>
     );
   }
@@ -62,6 +63,12 @@ function TitleSync() {
   const { pathname } = useLocation();
   useEffect(() => {
     document.title = TITLES[pathname] ?? "Qiro CRM";
+    window.scrollTo({ top: 0, left: 0, behavior: "auto" });
+    document.documentElement.scrollTop = 0;
+    document.body.scrollTop = 0;
+    document.querySelectorAll(".app-main, main").forEach((el) => {
+      el.scrollTop = 0;
+    });
   }, [pathname]);
   return null;
 }

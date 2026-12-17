@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Link, useLocation, useNavigate } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import {
   ArrowRight,
   CheckCircle2,
@@ -10,34 +10,11 @@ import {
 } from "lucide-react";
 import { useAuth } from "../lib/auth";
 import { enableLeadLocationAtLogin } from "../lib/leadLocationConsent";
-import { QiroWhiteBrand } from "../components/crm/ui-bits";
-
-function BrandMark({ className = "" }) {
-  return (
-    <svg
-      aria-hidden="true"
-      className={className}
-      viewBox="0 0 120 120"
-      fill="none"
-      xmlns="http://www.w3.org/2000/svg"
-    >
-      <path
-        d="M75 12c-4 18-21 25-32 38-11 12-15 25-11 39 5 17 20 26 38 25 21-1 36-17 36-38 0-13-6-24-17-31 1 11-2 18-8 22 2-18-1-38-6-55Z"
-        fill="currentColor"
-      />
-      <path
-        d="M63 37c-2 13-15 21-19 34-4 13 3 26 16 28 12 2 22-6 22-18 0-9-5-15-13-19 2 12-2 17-8 18 2-15 2-29 2-43Z"
-        fill="currentColor"
-        opacity=".72"
-      />
-    </svg>
-  );
-}
+import { LoadingDots, QiroWhiteBrand } from "../components/crm/ui-bits";
 
 export default function Login() {
   const { login } = useAuth();
   const navigate = useNavigate();
-  const location = useLocation();
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
   const [rememberMe, setRememberMe] = useState(false);
@@ -52,7 +29,7 @@ export default function Login() {
     try {
       const user = await login(username.trim(), password, rememberMe);
       await enableLeadLocationAtLogin(user, true);
-      navigate(location.state?.from ?? "/", { replace: true });
+      navigate("/", { replace: true });
     } catch (err) {
       setError(err.message || "Unable to sign in");
     } finally {
@@ -84,31 +61,30 @@ export default function Login() {
 
       {/* Unified Split Login Card with Vertical Flowing S-Wave Divider */}
       <section className="relative z-10 w-full max-w-[1000px] rounded-[24px] bg-white shadow-[0_32px_80px_-16px_rgba(6,24,44,0.58)] border border-white/15 overflow-hidden grid grid-cols-1 lg:grid-cols-12 lg:min-h-[600px]">
-        {/* Left Brand Panel (Qiro Navy-Teal Gradient + Translucent Depth + Vertical Wave Edge) */}
-        <div className="relative lg:col-span-6 bg-gradient-to-br from-[#18476C] via-[#124565] to-[#006A61] text-white px-8 pt-10 pb-20 lg:py-12 lg:pl-10 lg:pr-28 flex flex-col justify-center overflow-hidden">
-          {/* Subtle Architectural Grid & Watermark inside Left Panel */}
-          <div
+        {/* Left Brand Panel (Qiro Navy-Teal Gradient + Sidebar "Q" Watermark + Vertical Wave Edge) */}
+        <div className="relative lg:col-span-6 bg-gradient-to-br from-[#18476C] via-[#124565] to-[#006A61] text-white px-8 pt-8 pb-20 lg:py-9 lg:pl-10 lg:pr-28 flex flex-col justify-between overflow-hidden">
+          {/* Sidebar-style "Q" Watermark inside Left Panel */}
+          <img
+            src="/qiro_logo.png"
+            alt=""
             aria-hidden="true"
-            className="pointer-events-none absolute inset-0 opacity-[0.08]"
-            style={{
-              backgroundImage: "linear-gradient(135deg, rgba(255,255,255,0.22) 1px, transparent 1px), linear-gradient(45deg, rgba(255,255,255,0.12) 1px, transparent 1px)",
-              backgroundSize: "36px 36px"
-            }}
+            className="pointer-events-none select-none absolute -left-10 -bottom-10 w-[78%] max-w-[360px] object-contain opacity-[0.09] brightness-0 invert"
           />
-          <BrandMark className="pointer-events-none absolute -bottom-24 -left-16 size-80 text-white opacity-[0.09] -rotate-12" />
 
-          <div className="relative z-10 flex flex-col items-center text-center lg:items-start lg:text-left gap-6 max-w-md mx-auto lg:mx-0">
+          <div className="relative z-10 flex justify-start">
             <QiroWhiteBrand size="lg" />
-
-            <div className="flex flex-col gap-3">
-              <h1 className="font-display text-[30px] leading-[36px] sm:text-[38px] sm:leading-[44px] font-extrabold tracking-[-0.02em] text-white">
-                Sales Management
-              </h1>
-              <p className="text-sm sm:text-base leading-relaxed font-medium text-[#E7EEF4]/95 text-pretty">
-                Qiro CRM — Enterprise Customer Relationship &amp; Revenue Intelligence Platform
-              </p>
-            </div>
           </div>
+
+          <div className="relative z-10 my-auto py-8 lg:py-0 flex flex-col items-start text-left gap-3 max-w-md">
+            <h1 className="font-display text-[30px] leading-[36px] sm:text-[38px] sm:leading-[44px] font-extrabold tracking-[-0.02em] text-white">
+              Sales Management
+            </h1>
+            <p className="text-sm sm:text-base leading-relaxed font-medium text-[#E7EEF4]/95 text-pretty">
+              <span className="mr-2">Qiro CRM</span>Enterprise Customer Relationship &amp; Revenue Intelligence Platform
+            </p>
+          </div>
+
+          <div className="hidden lg:block h-6" aria-hidden="true" />
 
           {/* Desktop Vertical Flowing S-Wave Divider */}
           <svg
@@ -243,8 +219,14 @@ export default function Login() {
                   disabled={busy}
                   className="inline-flex h-11 min-w-[180px] items-center justify-center gap-2 rounded-full bg-gradient-to-r from-[#18476C] to-[#006A61] px-8 text-sm font-bold text-white shadow-lg shadow-[#18476C]/25 transition-all duration-150 hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-65 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#18476C] focus-visible:ring-offset-2"
                 >
-                  <span>{busy ? "Signing in..." : "Sign In"}</span>
-                  <ArrowRight className="size-4" aria-hidden="true" />
+                  {busy ? (
+                    <LoadingDots label="Signing in" size="sm" tone="light" />
+                  ) : (
+                    <>
+                      <span>Sign In</span>
+                      <ArrowRight className="size-4" aria-hidden="true" />
+                    </>
+                  )}
                 </button>
               </div>
 

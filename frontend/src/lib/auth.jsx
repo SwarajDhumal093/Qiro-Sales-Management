@@ -2,6 +2,7 @@ import { createContext, useContext, useEffect, useState, useCallback } from "rea
 import { Navigate, useLocation } from "react-router-dom";
 import { api, getToken, setSession, clearSession, getStoredUser } from "./api";
 import { invalidate } from "./crm-store";
+import { LoadingDots } from "../components/crm/ui-bits";
 
 import { clearLeadLocationConsent } from "./leadLocationConsent";
 
@@ -82,7 +83,7 @@ export function RequireAuth({ children }) {
   if (!ready) {
     return (
       <div className="grid min-h-screen place-items-center text-sm text-muted-foreground">
-        Loading your workspace…
+        <LoadingDots label="Loading your workspace" />
       </div>
     );
   }

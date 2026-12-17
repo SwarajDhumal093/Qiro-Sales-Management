@@ -36,7 +36,7 @@ import {
 } from "lucide-react";
 import { AppShell } from "../components/crm/AppShell";
 import { SalespersonFilter } from "../components/crm/SalespersonFilter";
-import { Chip, Panel, StatCard, leadTemperature, stageTone, statusTone, Avatar, initialsOf } from "../components/crm/ui-bits";
+import { Chip, LoadingDots, Panel, StatCard, leadTemperature, stageTone, statusTone, Avatar, initialsOf } from "../components/crm/ui-bits";
 import { currency } from "../lib/crm-data";
 import { useAgenda, useActivities, useDashboard, useSalespersonDashboard, useUsers } from "../lib/crm-store";
 import { filterBySalesperson, getSalespeople } from "../lib/salespeople";
@@ -219,7 +219,9 @@ function SalespersonDashboard({
         {stats.map((stat) => <StatCard key={stat.label} {...stat} />)}
       </div>
       {loading && (
-        <p role="status" className="text-sm text-muted-foreground">Loading your sales dashboard…</p>
+        <p role="status" className="text-sm text-muted-foreground">
+          <LoadingDots label="Loading your sales dashboard" />
+        </p>
       )}
 
       <div className="grid gap-6 xl:grid-cols-2">

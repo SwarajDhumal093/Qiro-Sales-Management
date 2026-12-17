@@ -3,7 +3,7 @@ import { useSearchParams } from "react-router-dom";
 import { Search, ChevronDown, RefreshCw } from "lucide-react";
 import { api } from "../lib/api";
 import { AppShell, TableShell, Th, Td } from "../components/crm/AppShell";
-import { Avatar, Chip, initialsOf } from "../components/crm/ui-bits";
+import { Avatar, Chip, LoadingDots, initialsOf } from "../components/crm/ui-bits";
 import { EmptyRow } from "../components/crm/form";
 import "./admin-attendance.css";
 
@@ -97,7 +97,7 @@ export default function AdminAttendance(){
       </div>
     </section>
     {error&&<p role="alert" className="text-sm text-destructive">{error}</p>}
-    <div className="aa-summary"><span>{busy?"Loading attendance…":`${visible.length} of ${people.length} salespeople`}</span><span>Status as of {referenceDate} · {date?"Selected date":"All history"} · IST</span></div>
+    <div className="aa-summary"><span>{busy ? <LoadingDots label="Loading attendance" size="sm" /> : `${visible.length} of ${people.length} salespeople`}</span><span>Status as of {referenceDate} · {date?"Selected date":"All history"} · IST</span></div>
     <TableShell>
       <thead>
         <tr>

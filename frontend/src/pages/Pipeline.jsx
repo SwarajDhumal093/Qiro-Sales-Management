@@ -466,13 +466,6 @@ export default function Pipeline() {
             </GhostButton>
             <button
               type="button"
-              onClick={() => setCreateOpen(true)}
-              className="inline-flex h-10 items-center gap-2 rounded-xl border border-[#18476C]/30 bg-[#E7EEF4] px-4 text-sm font-semibold text-[#18476C] transition-colors hover:bg-[#DCE7F0]"
-            >
-              <Plus className="size-4" /> New lead
-            </button>
-            <button
-              type="button"
               disabled={visibleLeads.length === 0}
               onClick={() => setUpdateModalOpen(true)}
               className="brand-surface inline-flex h-10 items-center gap-2 rounded-xl px-4 text-sm font-semibold text-primary-foreground disabled:opacity-50"

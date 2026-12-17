@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { Filter, X, Loader2, MoreHorizontal, Search } from "lucide-react";
+import { Filter, X, MoreHorizontal, Search } from "lucide-react";
+import { LoadingDots } from "./ui-bits";
 
 /* ---------- primitives ---------- */
 
@@ -48,7 +49,7 @@ export function PrimaryButton({ className = "", busy, children, ...props }) {
       disabled={busy || props.disabled}
       {...props}
     >
-      {busy ? <Loader2 className="size-4 animate-spin" /> : null}
+      {busy ? <LoadingDots label="" size="sm" tone="light" /> : null}
       {children}
     </button>
   );
@@ -328,11 +329,13 @@ export function FilterPills({ options, value, onChange, label = "Filter" }) {
   );
 }
 
-export function EmptyRow({ colSpan, message = "Nothing here yet" }) {
+export function EmptyRow({ colSpan, message = "Nothing here yet", loading = false }) {
+  const isLoadingMsg = loading || (typeof message === "string" && /^loading/i.test(message.trim()));
+  const cleanLabel = typeof message === "string" ? message.replace(/[….]+\s*$/, "") : "Loading";
   return (
     <tr>
       <td colSpan={colSpan} className="px-5 py-10 text-center text-sm text-muted-foreground">
-        {message}
+        {isLoadingMsg ? <LoadingDots label={cleanLabel} className="justify-center" /> : message}
       </td>
     </tr>
   );

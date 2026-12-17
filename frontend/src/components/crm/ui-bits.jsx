@@ -250,9 +250,34 @@ function QiroWhiteBrand({ size = "md", className = "" }) {
     </div>
   );
 }
+function LoadingDots({ label = "Loading", size = "md", tone = "primary", className = "" }) {
+  const dotSize = {
+    sm: "size-1.5",
+    md: "size-2",
+    lg: "size-2.5"
+  }[size] ?? "size-2";
+  const dotColor = {
+    primary: "bg-[#18476C]",
+    light: "bg-white",
+    muted: "bg-current"
+  }[tone] ?? "bg-[#18476C]";
+
+  return (
+    <span role="status" className={cn("inline-flex items-center gap-2.5 font-medium", className)}>
+      {label ? <span>{label}</span> : <span className="sr-only">Loading</span>}
+      <span className="qiro-dots" aria-hidden="true">
+        <span className={cn("qiro-dot", dotSize, dotColor)} />
+        <span className={cn("qiro-dot", dotSize, dotColor)} />
+        <span className={cn("qiro-dot", dotSize, dotColor)} />
+      </span>
+    </span>
+  );
+}
+
 export {
   Avatar,
   Chip,
+  LoadingDots,
   Panel,
   QiroWhiteBrand,
   StatCard,

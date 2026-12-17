@@ -1,14 +1,14 @@
 import { Mail, Phone, MapPin, LogOut, Award } from "lucide-react";
 import { Link, useNavigate } from "react-router-dom";
 import { AppShell, GhostButton } from "../components/crm/AppShell";
-import { Avatar, Chip, Panel, StatCard } from "../components/crm/ui-bits";
+import { Avatar, Chip, LoadingDots, Panel, StatCard } from "../components/crm/ui-bits";
 import { currency } from "../lib/crm-data";
 import { useAuth } from "../lib/auth";
 import { titleCase, useMySalary } from "../lib/crm-store";
 import { AccountDetails, buildFields, ProfileIdentity } from "../components/crm/AdminProfile";
 function CompensationSnapshot() {
   const { data: p, loading } = useMySalary();
-  if (loading) return <div className="grid gap-4 sm:grid-cols-3"><StatCard label="Loading…" value="—" /></div>;
+  if (loading) return <div className="grid gap-4 sm:grid-cols-3"><StatCard label="Compensation" value={<LoadingDots label="" size="sm" />} /></div>;
   if (!p) return (
     <div className="grid gap-4 sm:grid-cols-3">
       <StatCard label="Base pay" value="—" hint="Not set yet" />

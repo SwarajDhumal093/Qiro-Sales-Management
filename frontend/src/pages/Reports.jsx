@@ -14,11 +14,11 @@ import {
   XAxis,
   YAxis
 } from "recharts";
-import { Download, IndianRupee, TrendingUp, Users as UsersIcon, Wallet } from "lucide-react";
+import { CalendarDays, Download, IndianRupee, TrendingUp, Users as UsersIcon, Wallet } from "lucide-react";
 import { jsPDF } from "jspdf";
 import { AppShell, TableShell, Td, Th } from "../components/crm/AppShell";
 import { SalespersonFilter } from "../components/crm/SalespersonFilter";
-import { Avatar, Chip, Panel, StatCard, initialsOf } from "../components/crm/ui-bits";
+import { Avatar, Chip, LoadingDots, Panel, StatCard, initialsOf } from "../components/crm/ui-bits";
 import { EmptyRow } from "../components/crm/form";
 import { currency } from "../lib/crm-data";
 import { useDashboard, useLookups, useMySalary, useQuotations, useSalaries } from "../lib/crm-store";
@@ -45,6 +45,7 @@ export default function Reports() {
   const isAdmin = String(user?.role ?? "").toUpperCase() === "ADMIN";
   const [selectedSalespersonId, setSelectedSalespersonId] = useState("");
   const [reportSection, setReportSection] = useState("all"); // "all" | "revenue" | "salesperson"
+  const [revenuePeriod, setRevenuePeriod] = useState(30);
   const salespeople = useMemo(() => getSalespeople(users), [users]);
   const selectedSalesperson = isAdmin
     ? salespeople.find((person) => String(person.id) === selectedSalespersonId)
@@ -60,10 +61,43 @@ export default function Reports() {
     sales,
     loading: dashboardLoading,
     repPerformance,
-    revenueTrend,
     sourceSplit,
     stageFunnel
   } = useDashboard(effectiveSalesperson);
+
+  const revenueTrend = useMemo(() => {
+    const end = new Date();
+    end.setHours(23, 59, 59, 999);
+    const start = new Date(end);
+    start.setHours(0, 0, 0, 0);
+    start.setDate(start.getDate() - revenuePeriod + 1);
+    const daily = revenuePeriod <= 30;
+    const keyFor = (date) => {
+      const x = new Date(date);
+      x.setHours(0, 0, 0, 0);
+      if (!daily) x.setDate(x.getDate() - ((x.getDay() + 6) % 7));
+      return x.getTime();
+    };
+    const buckets = new Map();
+    for (const d = new Date(start); d <= end; d.setDate(d.getDate() + 1)) {
+      const k = keyFor(d);
+      if (!buckets.has(k)) {
+        buckets.set(k, {
+          label: d.toLocaleDateString("en-IN", { day: "numeric", month: "short" }),
+          collected: 0
+        });
+      }
+    }
+    sales.forEach((sale) => {
+      const rawDate = sale.raw?.sale_date || sale.raw?.created_at;
+      if (!rawDate) return;
+      const d = new Date(rawDate);
+      if (Number.isNaN(d.getTime()) || d < start || d > end) return;
+      const row = buckets.get(keyFor(d));
+      if (row) row.collected += Number(sale.totalCollected ?? sale.amountPaid ?? 0);
+    });
+    return [...buckets.values()];
+  }, [sales, revenuePeriod]);
   const { leads: allLeads, deals: allDeals, sales: allSales } = useDashboard(null);
   const { data: quotations, loading: quotationsLoading } = useQuotations();
   const { data: salaryProfiles, loading: salariesLoading } = useSalaries(isAdmin);
@@ -536,21 +570,74 @@ export default function Reports() {
       </div>
 
       <div className="grid gap-6 xl:grid-cols-[1fr_1fr]">
-        <Panel title="Monthly revenue collected" bodyClassName="px-2">
-          <div className="h-[240px]">
-            <ResponsiveContainer width="100%" height="100%">
-              <LineChart data={revenueTrend} margin={{ top: 8, right: 12, left: 0, bottom: 0 }}>
-                <CartesianGrid strokeDasharray="3 6" stroke="var(--color-border)" vertical={false} />
-                <XAxis dataKey="month" tickLine={false} axisLine={false} tick={{ fontSize: 11, fill: "var(--color-muted-foreground)" }} />
-                <YAxis tickLine={false} axisLine={false} width={30} tick={{ fontSize: 11, fill: "var(--color-muted-foreground)" }} />
-                <Tooltip
-                  formatter={(value) => [currency(Number(value) * 100000), "Revenue"]}
-                  contentStyle={tooltipStyle}
-                />
-                <Line type="monotone" dataKey="won" name="Revenue" stroke="var(--color-chart-3)" strokeWidth={2.6} dot={{ r: 3 }} />
-              </LineChart>
-            </ResponsiveContainer>
-          </div>
+        <Panel
+          title="Monthly revenue collected"
+          action={
+            <div className="flex flex-wrap items-center gap-3 text-xs font-semibold">
+              <span className="flex items-center gap-1.5 text-muted-foreground">
+                <span className="size-2 rounded-full bg-chart-3" /> Money received
+              </span>
+              <div className="inline-flex items-center gap-1.5 rounded-lg border border-border bg-[#F8FAFC] px-2.5 py-1 shadow-2xs">
+                <CalendarDays className="size-3.5 shrink-0 text-[#18476C]" aria-hidden="true" />
+                <select
+                  aria-label="Monthly revenue collected period"
+                  value={revenuePeriod}
+                  onChange={(e) => setRevenuePeriod(Number(e.target.value))}
+                  className="h-6 cursor-pointer bg-transparent pr-1 text-xs font-semibold text-foreground outline-none"
+                >
+                  <option value={7}>Last 7 days</option>
+                  <option value={30}>Last 30 days</option>
+                  <option value={60}>Last 60 days</option>
+                  <option value={90}>Last 90 days</option>
+                </select>
+              </div>
+            </div>
+          }
+          bodyClassName="pl-1 pr-3"
+        >
+          {dashboardLoading ? (
+            <div className="grid h-[260px] place-items-center text-sm text-muted-foreground">
+              <LoadingDots label="Loading revenue chart" />
+            </div>
+          ) : revenueTrend.length > 0 ? (
+            <div className="h-[260px] w-full">
+              <ResponsiveContainer width="100%" height="100%">
+                <LineChart data={revenueTrend} margin={{ top: 8, right: 8, bottom: 0, left: 0 }}>
+                  <CartesianGrid strokeDasharray="3 3" stroke="var(--color-border)" vertical={false} />
+                  <XAxis
+                    dataKey="label"
+                    tickLine={false}
+                    axisLine={false}
+                    tick={{ fontSize: 12, fill: "var(--color-muted-foreground)" }}
+                  />
+                  <YAxis
+                    tickLine={false}
+                    axisLine={false}
+                    width={80}
+                    tickFormatter={currency}
+                    tick={{ fontSize: 12, fill: "var(--color-muted-foreground)" }}
+                  />
+                  <Tooltip
+                    formatter={(value, name) => [currency(Number(value)), name]}
+                    contentStyle={{ ...tooltipStyle, boxShadow: "var(--shadow-float)" }}
+                  />
+                  <Line
+                    type="monotone"
+                    dataKey="collected"
+                    name="Money received"
+                    stroke="var(--color-chart-3)"
+                    strokeWidth={2.4}
+                    dot={{ r: 4, fill: "#fff", strokeWidth: 2 }}
+                    activeDot={{ r: 6 }}
+                  />
+                </LineChart>
+              </ResponsiveContainer>
+            </div>
+          ) : (
+            <div className="grid h-[260px] place-items-center text-sm text-muted-foreground">
+              No revenue activity yet.
+            </div>
+          )}
         </Panel>
 
         <Panel title="Leads by stage">

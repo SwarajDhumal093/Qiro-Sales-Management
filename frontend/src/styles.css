@@ -789,3 +789,48 @@ button:not(:disabled):active {
     margin-top: 36px;
   }
 }
+
+/* Three-dot loading animation */
+@keyframes qiro-dot-bounce {
+  0%, 80%, 100% {
+    transform: translateY(0) scale(0.75);
+    opacity: 0.35;
+  }
+  40% {
+    transform: translateY(-4px) scale(1);
+    opacity: 1;
+  }
+}
+
+.qiro-dots {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.qiro-dot {
+  border-radius: 9999px;
+  animation: qiro-dot-bounce 1.2s ease-in-out infinite both;
+}
+
+.qiro-dot:nth-child(2) {
+  animation-delay: 0.16s;
+}
+
+.qiro-dot:nth-child(3) {
+  animation-delay: 0.32s;
+}
+
+/* Gentle floating background watermark animation for Splash/Landing */
+@keyframes qiro-bg-float {
+  0%, 100% {
+    transform: translate3d(0, 0, 0) scale(1) rotate(-4deg);
+  }
+  50% {
+    transform: translate3d(0, -18px, 0) scale(1.04) rotate(2deg);
+  }
+}
+
+.qiro-bg-float {
+  animation: qiro-bg-float 9s ease-in-out infinite;
+}

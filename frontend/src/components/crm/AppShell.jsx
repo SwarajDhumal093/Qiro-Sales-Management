@@ -3,6 +3,7 @@ import { Link, useLocation, useNavigate } from "react-router-dom";
 import { useAuth } from "../../lib/auth";
 import { crud, invalidate, refreshNotifications, titleCase, useFollowUps, useNotifications } from "../../lib/crm-store";
 import { resolveNotificationRoute } from "../../lib/notificationRouting";
+import { LoadingDots } from "./ui-bits";
 import {
   LogOut,
   RefreshCw,
@@ -275,7 +276,7 @@ function HeaderNotificationBell() {
 
           <div className="max-h-80 overflow-y-auto divide-y divide-border">
             {recent.length === 0 ? (
-              <p className="py-8 text-center text-xs text-muted-foreground">{loading ? "Loading notifications…" : error ? "Unable to load notifications. Try Refresh." : "No notifications yet."}</p>
+              <div className="py-8 text-center text-xs text-muted-foreground">{loading ? <LoadingDots label="Loading notifications" size="sm" className="justify-center" /> : error ? "Unable to load notifications. Try Refresh." : "No notifications yet."}</div>
             ) : (
               recent.map((n) => (
                 <button
@@ -418,14 +419,16 @@ function AppShell({
             </div>
 
             <div className="ml-auto flex shrink-0 items-center gap-2">
-              <button
-                aria-label="New lead"
-                onClick={() => navigate("/leads?new=1")}
-                className="brand-surface inline-flex h-10 items-center gap-2 rounded-xl px-4 text-sm font-semibold text-primary-foreground shadow-float"
-              >
-                <Plus className="size-4" />
-                <span className="hidden sm:inline">New lead</span>
-              </button>
+              {location.pathname === "/" && (
+                <button
+                  aria-label="New lead"
+                  onClick={() => navigate("/leads?new=1")}
+                  className="brand-surface inline-flex h-10 items-center gap-2 rounded-xl px-4 text-sm font-semibold text-primary-foreground shadow-float"
+                >
+                  <Plus className="size-4" />
+                  <span className="hidden sm:inline">New lead</span>
+                </button>
+              )}
               {(salesDashboard || salesAttendance) && <div className="sales-dashboard-attendance">{salesDashboard ? dashboardAttendance : attendanceHeader}</div>}
               {(isAdmin || isSalesPerson) ? <div className="account-controls" role="group" aria-label="Account controls">
                 {!salesDashboard && !salesAttendance && <button type="button" aria-label="Refresh workspace" title="Refresh workspace" onClick={refreshWorkspace} disabled={refreshing}>

@@ -1,8 +1,8 @@
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { Bell, CheckCheck, ChevronRight, Loader2 } from "lucide-react";
+import { Bell, CheckCheck, ChevronRight } from "lucide-react";
 import { AppShell, GhostButton } from "../components/crm/AppShell";
-import { Chip, Panel } from "../components/crm/ui-bits";
+import { Chip, LoadingDots, Panel } from "../components/crm/ui-bits";
 import { FilterPills, RowMenu } from "../components/crm/form";
 import { crud, invalidate, useNotifications } from "../lib/crm-store";
 import { useAuth } from "../lib/auth";
@@ -44,7 +44,7 @@ export default function Notifications() {
       title="Notifications"
       actions={
         <GhostButton onClick={markAll} disabled={busy || unread === 0}>
-          {busy ? <Loader2 className="size-4 animate-spin" /> : <CheckCheck className="size-4" />} Mark all read
+          {busy ? <LoadingDots label="" size="sm" /> : <CheckCheck className="size-4" />} Mark all read
         </GhostButton>
       }
     >
@@ -52,9 +52,9 @@ export default function Notifications() {
 
       <Panel bodyClassName="p-0">
         {rows.length === 0 ? (
-          <p className="py-10 text-center text-sm text-muted-foreground">
-            {loading ? "Loading notifications…" : error ? "Unable to load notifications. Try Refresh." : "Nothing here right now."}
-          </p>
+          <div className="py-10 text-center text-sm text-muted-foreground">
+            {loading ? <LoadingDots label="Loading notifications" className="justify-center" /> : error ? "Unable to load notifications. Try Refresh." : "Nothing here right now."}
+          </div>
         ) : (
           <ul className="divide-y divide-border">
             {rows.map((n) => (

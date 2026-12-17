@@ -6,7 +6,7 @@ import { useAuth } from "../lib/auth";
 import { useUsers } from "../lib/crm-store";
 import { SalespersonFilter } from "../components/crm/SalespersonFilter";
 import { AppShell, TableShell, Th, Td } from "../components/crm/AppShell";
-import { Panel, Chip, statusTone } from "../components/crm/ui-bits";
+import { Panel, Chip, LoadingDots, statusTone } from "../components/crm/ui-bits";
 import "./attendance.css";
 import AdminAttendance from "./AdminAttendance";
 
@@ -60,7 +60,7 @@ function AttendancePage({ admin }) {
     <Panel title={admin ? "Staff attendance" : "My attendance"}>
       <TableShell><thead><tr>{admin && <Th>Salesperson</Th>}<Th>Check in</Th><Th>Check out</Th><Th>Duration</Th><Th>Status</Th></tr></thead><tbody>
         {rows.map(row => <tr key={row.id}>{admin && <Td>{row.user_name}</Td>}<Td>{fmt(row.checked_in_at)}</Td><Td>{fmt(row.checked_out_at)}</Td><Td>{duration(row)}</Td><Td><Chip tone={row.checked_out_at ? "neutral" : "success"}>{row.checked_out_at ? "Completed" : "Checked in"}</Chip></Td></tr>)}
-        {!rows.length && <tr><Td colSpan={admin ? 5 : 4}>{busy ? "Loading…" : error ? "Records unavailable" : "No attendance records for this selection."}</Td></tr>}
+        {!rows.length && <tr><Td colSpan={admin ? 5 : 4}>{busy ? <LoadingDots label="Loading" size="sm" /> : error ? "Records unavailable" : "No attendance records for this selection."}</Td></tr>}
       </tbody></TableShell>
     </Panel>
   </AppShell>;

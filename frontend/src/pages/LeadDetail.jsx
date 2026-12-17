@@ -96,7 +96,7 @@ const typeIcon = {
 };
 
 const fuTone = (status) =>
-  ({ COMPLETED: "success", CANCELLED: "muted", PENDING: "info" }[String(status).toUpperCase()] ??
+({ COMPLETED: "success", CANCELLED: "muted", PENDING: "info" }[String(status).toUpperCase()] ??
   statusTone(titleCase(status)));
 
 /* ---------- forms ---------- */
@@ -153,7 +153,7 @@ function LeadInfoForm({ open, lead, sources, onClose }) {
         </Field>
         <Field label="Interest status">
           <Select name="engagement_status" defaultValue={lead?.engagement_status || "NOT_CONNECTED"} required>
-            {["LEAD_PROGRESS","QUOTED"].includes(lead?.engagement_status) && <option value={lead.engagement_status}>{titleCase(lead.engagement_status)} (previous)</option>}
+            {["LEAD_PROGRESS", "QUOTED"].includes(lead?.engagement_status) && <option value={lead.engagement_status}>{titleCase(lead.engagement_status)} (previous)</option>}
             <option value="INTERESTED">Interested</option>
             <option value="LEAST_INTERESTED">Least Interested</option>
             <option value="NOT_INTERESTED">Not Interested</option>
@@ -172,20 +172,18 @@ function LeadInfoForm({ open, lead, sources, onClose }) {
             <option value="COLD">Cold</option>
           </Select>
         </Field>
-        <Field label="Middleman name">
-          <Input name="middleman_name" defaultValue={lead?.middleman_name ?? ""} />
-        </Field>
+
         <Field label="First call discussion" className="sm:col-span-2">
           <Textarea name="first_call_notes" defaultValue={lead?.first_call_notes ?? ""} />
         </Field>
-      {open && <LeadLocationFields value={lead?.client_location} edit />}
+        {open && <LeadLocationFields value={lead?.client_location} edit />}
       </div>
     </FormModal>
   );
 }
 
 function TouchForm({ open, leadId, kind, row, users, onClose }) {
-  const {user} = useAuth();
+  const { user } = useAuth();
   const raw = row ?? {};
   const meeting = kind === "meeting";
   const types = meeting ? MEETING_TYPES : FOLLOW_UP_TYPES;
@@ -652,7 +650,7 @@ export default function LeadDetail() {
               { label: "WhatsApp", value: lead.whatsapp || "—", icon: Phone },
               { label: "Website", value: lead.website || "—", icon: Globe },
               { label: "Source", value: lead.source || "Direct", icon: Globe },
-              { label: "Middleman", value: lead.middleman_name || "—", icon: User2 },
+
               { label: "Assigned to", value: lead.assigned_user || "Unassigned", icon: User2 },
               {
                 label: "Stage",
@@ -693,7 +691,7 @@ export default function LeadDetail() {
         ) : null}
       </Panel>
 
-      <Panel title="Lead locations"><LeadLocationSummary lead={lead}/></Panel>
+      <Panel title="Lead locations"><LeadLocationSummary lead={lead} /></Panel>
 
       <LeadInfoForm
         open={leadInfoOpen}

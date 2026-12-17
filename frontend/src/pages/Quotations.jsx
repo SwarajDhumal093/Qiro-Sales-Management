@@ -21,7 +21,7 @@ import {
 } from "lucide-react";
 import { AppShell, GhostButton, TableShell, Td, Th } from "../components/crm/AppShell";
 import { WorkspaceDialog } from "../components/crm/WorkspaceDialog";
-import { StatCard, Chip } from "../components/crm/ui-bits";
+import { StatCard, Chip, LoadingDots } from "../components/crm/ui-bits";
 import {
   Field,
   FormModal,
@@ -1164,7 +1164,7 @@ export default function Quotations() {
           {loading ? (
             <tr>
               <td colSpan={7} className="py-8 text-center text-sm text-muted-foreground">
-                Loading quotations…
+                <LoadingDots label="Loading quotations" className="justify-center" />
               </td>
             </tr>
           ) : filtered.length === 0 ? (

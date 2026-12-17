@@ -15,7 +15,7 @@ import {
   Users
 } from "lucide-react";
 import { AppShell, GhostButton, TableShell, Td, Th } from "../components/crm/AppShell";
-import { Avatar, Chip, Panel, StatCard, initialsOf } from "../components/crm/ui-bits";
+import { Avatar, Chip, LoadingDots, Panel, StatCard, initialsOf } from "../components/crm/ui-bits";
 import {
   Field,
   FormModal,
@@ -231,7 +231,9 @@ export default function Compensation() {
         subtitle="See your monthly pay, sales target, and earned incentives."
       >
         {myLoading ? (
-          <div className="py-12 text-center text-sm text-muted-foreground">Loading your pay details\u2026</div>
+          <div className="py-12 text-center text-sm text-muted-foreground">
+            <LoadingDots label="Loading your pay details" className="justify-center" />
+          </div>
         ) : !p ? (
           <div className="py-12 text-center text-sm text-muted-foreground">No pay details found. Please contact your admin.</div>
         ) : (
@@ -473,7 +475,7 @@ export default function Compensation() {
           {adminLoading ? (
             <tr>
               <td colSpan={8} className="py-8 text-center text-sm text-muted-foreground">
-                Loading pay and target details\u2026
+                <LoadingDots label="Loading pay and target details" className="justify-center" />
               </td>
             </tr>
           ) : filteredProfiles.length === 0 ? (

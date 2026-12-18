@@ -65,8 +65,6 @@ const fmtDateTime = (iso) => {
 };
 
 function LeadLifecycleTimeline({ lead }) {
-  const {user}=useAuth();
-  const isSales = user?.role === "SALES_PERSON";
   const leadId = lead?.id;
   const { data: followUps } = useLeadFollowUps(leadId);
   const { data: deals } = useLeadDeals(leadId);
@@ -97,13 +95,7 @@ function LeadLifecycleTimeline({ lead }) {
       detail: `${lead?.name}${lead?.company && lead.company !== "—" ? ` (${lead.company})` : ""} · Source: ${lead?.source || "Direct"}`
     },
     {
-      title: "2. Assigned to Sales Executive",
-      done: Boolean(raw.assigned_to || (lead?.owner && lead.owner !== "Unassigned")),
-      time: raw.updated_at,
-      detail: lead?.owner && lead.owner !== "Unassigned" ? `Assigned to ${lead.owner}` : "Pending assignment"
-    },
-    {
-      title: "3. Client Call & Follow-up",
+      title: "2. Client Call & Follow-up",
       done: Boolean(completedFu),
       inProgress: !completedFu && followUps.some(f => String(f.status).toUpperCase() !== "CANCELLED"),
       time: completedFu?.completed_at || latestFu?.scheduled_at,
@@ -112,7 +104,7 @@ function LeadLifecycleTimeline({ lead }) {
         : raw.first_call_notes || "No follow-up logged yet"
     },
     {
-      title: "4. Quotation Generated & Sent",
+      title: "3. Quotation Generated & Sent",
       done: quotations.some((q) => ["SENT", "ACCEPTED"].includes(String(q.status).toUpperCase())),
       inProgress: quotations.length > 0 && !quotations.some((q) => ["SENT", "ACCEPTED"].includes(String(q.status).toUpperCase())),
       time: latestQuote?.sent_at || latestQuote?.created_at,
@@ -121,7 +113,7 @@ function LeadLifecycleTimeline({ lead }) {
         : "No quotation created yet"
     },
     {
-      title: "5. Order Confirmation & Optional Proforma",
+      title: "4. Order Confirmation & Optional Proforma",
       done:
         ["PO from Client", "Order Confirmed", "Dispatched", "Completed"].includes(stage) ||
         sales.length > 0 ||
@@ -137,7 +129,7 @@ function LeadLifecycleTimeline({ lead }) {
             : "Optional proforma or awaiting order confirmation"
     },
     {
-      title: "6. Invoice Issued & Payment",
+      title: "5. Invoice Issued & Payment",
       done: fullyPaid,
       inProgress: sales.length > 0 && !fullyPaid,
       time: latestSale?.sale_date || latestSale?.created_at,
@@ -146,7 +138,7 @@ function LeadLifecycleTimeline({ lead }) {
         : "No invoice generated yet"
     },
     {
-      title: "7. Deal Completed",
+      title: "6. Deal Completed",
       done: stage === "Completed",
       time: stage === "Completed" ? raw.updated_at : null,
       detail: stage === "Completed" ? "Full payment recorded and deal closed" : "Pending closure"
@@ -155,7 +147,7 @@ function LeadLifecycleTimeline({ lead }) {
 
   return (
     <ol className="relative space-y-3 border-l-2 border-[#CBD5E1] pl-6">
-      {steps.filter((step,i) => !isSales || i !== 1).map((step,index) => (
+      {steps.map((step) => (
         <li key={step.title} className="relative">
           <span
             className={`absolute -left-[33px] flex h-6 w-6 items-center justify-center rounded-full border-2 bg-white ${
@@ -184,7 +176,7 @@ function LeadLifecycleTimeline({ lead }) {
             }`}
           >
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <span className="text-xs font-bold text-[#0F172A]">{isSales ? `${index+1}. ${step.title.replace(/^\d+\. /,"")}` : step.title}</span>
+              <span className="text-xs font-bold text-[#0F172A]">{step.title}</span>
               {step.time && (
                 <span className="text-[11px] text-[#64748B]">{fmtDateTime(step.time)}</span>
               )}

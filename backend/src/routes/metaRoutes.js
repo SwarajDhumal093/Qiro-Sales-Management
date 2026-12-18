@@ -1,6 +1,7 @@
 const express = require("express");
 const crypto = require("crypto");
 const pool = require("../config/db");
+const { createAndPushNotification } = require("../services/pushNotifications");
 
 const router = express.Router();
 
@@ -111,25 +112,26 @@ const notifyTeamOfNewLead = async (lead, platform = "Instagram", assignedUser = 
         const message = `${leadName}${companyPart} just submitted an ad form on ${platform}${assignmentPart}. Review their details and follow up.`;
 
         for (const u of users.rows) {
-            await pool.query(
-                `INSERT INTO notifications (user_id, title, message, notification_type, related_id, related_type)
-                 VALUES ($1, $2, $3, 'LEAD_CREATED', $4, 'LEAD')`,
-                [u.id, title, message, lead.id]
-            );
+            await createAndPushNotification({
+                user_id: u.id,
+                title,
+                message,
+                notification_type: "LEAD_CREATED",
+                related_id: lead.id,
+                related_type: "LEAD"
+            });
         }
 
         // Direct notification to assigned salesperson if not already in the initial batch
         if (assignedUser && !users.rows.some(u => u.id === assignedUser.id)) {
-            await pool.query(
-                `INSERT INTO notifications (user_id, title, message, notification_type, related_id, related_type)
-                 VALUES ($1, $2, $3, 'LEAD_CREATED', $4, 'LEAD')`,
-                [
-                    assignedUser.id,
-                    `🎯 New ${platform} Lead Assigned: ${leadName}`.slice(0, 255),
-                    `You have been assigned ${leadName}${companyPart}. Follow up now.`,
-                    lead.id
-                ]
-            );
+            await createAndPushNotification({
+                user_id: assignedUser.id,
+                title: `🎯 New ${platform} Lead Assigned: ${leadName}`.slice(0, 255),
+                message: `You have been assigned ${leadName}${companyPart}. Follow up now.`,
+                notification_type: "LEAD_CREATED",
+                related_id: lead.id,
+                related_type: "LEAD"
+            });
         }
     } catch (err) {
         console.warn("Failed to dispatch in-app notifications for lead:", err.message);

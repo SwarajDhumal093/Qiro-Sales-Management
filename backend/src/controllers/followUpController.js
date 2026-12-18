@@ -1,4 +1,5 @@
 const pool = require("../config/db");
+const { createAndPushNotification } = require("../services/pushNotifications");
 const { advanceLeadStage } = require("../utils/leadStage");
 const isSelfAssignedRole = (role) =>
     ["SALES_PERSON", "SALES_MANAGER"].includes(String(role ?? "").toUpperCase());
@@ -133,18 +134,15 @@ const createFollowUp = async (req, res) => {
 
         const createdFollowUp = result.rows[0];
         if (finalAssignedTo) {
-            await pool.query(
-                `INSERT INTO notifications (user_id, title, message, notification_type, related_id, related_type, scheduled_at)
-                 VALUES ($1, $2, $3, 'FOLLOW_UP_SCHEDULED', $4, $5, $6)`,
-                [
-                    finalAssignedTo,
-                    `${type} Follow-up Scheduled`,
-                    notes?.trim() || `Follow-up scheduled for ${new Date(scheduled_at).toLocaleString("en-IN")}.`,
-                    lead_id || createdFollowUp.id,
-                    lead_id ? "LEAD" : "FOLLOW_UP",
-                    scheduled_at
-                ]
-            ).catch((err) => console.warn("Notification insert skipped:", err.message));
+            await createAndPushNotification({
+                user_id: finalAssignedTo,
+                title: `${type} Follow-up Scheduled`,
+                message: notes?.trim() || `Follow-up scheduled for ${new Date(scheduled_at).toLocaleString("en-IN")}.`,
+                notification_type: "FOLLOW_UP_SCHEDULED",
+                related_id: lead_id || createdFollowUp.id,
+                related_type: lead_id ? "LEAD" : "FOLLOW_UP",
+                scheduled_at
+            }).catch((err) => console.warn("Notification insert skipped:", err.message));
         }
 
         return res.status(201).json({

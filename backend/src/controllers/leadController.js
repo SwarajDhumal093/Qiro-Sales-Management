@@ -1,5 +1,6 @@
 const pool = require("../config/db");
 const { prepareLeadLocations, enrichStoredLeadLocations } = require("../services/leadLocation");
+const { createAndPushNotification } = require("../services/pushNotifications");
 const ENGAGEMENT_STATUSES = ["LEAD_PROGRESS", "QUOTED", "INTERESTED", "LEAST_INTERESTED", "NOT_INTERESTED", "NOT_CONNECTED"];
 const LEAD_TEMPERATURES = ["HOT", "WARM", "COLD"];
 const isSelfAssignedRole = (role) =>
@@ -250,16 +251,14 @@ const createLead = async (req, res) => {
         const createdLead = result.rows[0];
         if (createdLead?.assigned_to) {
             const leadDisplay = [createdLead.first_name, createdLead.last_name].filter(Boolean).join(" ").trim() || createdLead.company || `Lead #${createdLead.id}`;
-            await pool.query(
-                `INSERT INTO notifications (user_id, title, message, notification_type, related_id, related_type)
-                 VALUES ($1, $2, $3, 'LEAD_ASSIGNED', $4, 'LEAD')`,
-                [
-                    createdLead.assigned_to,
-                    "New Lead Assigned",
-                    `${leadDisplay}${createdLead.company ? ` (${createdLead.company})` : ""} has been assigned to you.`,
-                    createdLead.id
-                ]
-            ).catch((err) => console.warn("Notification insert skipped:", err.message));
+            await createAndPushNotification({
+                user_id: createdLead.assigned_to,
+                title: "New Lead Assigned",
+                message: `${leadDisplay}${createdLead.company ? ` (${createdLead.company})` : ""} has been assigned to you.`,
+                notification_type: "LEAD_ASSIGNED",
+                related_id: createdLead.id,
+                related_type: "LEAD"
+            }).catch((err) => console.warn("Notification insert skipped:", err.message));
         }
 
         return res.status(201).json({
@@ -945,16 +944,14 @@ const assignLead = async (req, res) => {
 
         const assignedLead = result.rows[0];
         const leadDisplay = [assignedLead.first_name, assignedLead.last_name].filter(Boolean).join(" ").trim() || assignedLead.company || `Lead #${assignedLead.id}`;
-        await pool.query(
-            `INSERT INTO notifications (user_id, title, message, notification_type, related_id, related_type)
-             VALUES ($1, $2, $3, 'LEAD_ASSIGNED', $4, 'LEAD')`,
-            [
-                assigned_to,
-                "Lead Assigned to You",
-                `${leadDisplay}${assignedLead.company ? ` (${assignedLead.company})` : ""} was assigned to you.`,
-                assignedLead.id
-            ]
-        ).catch((err) => console.warn("Notification insert skipped:", err.message));
+        await createAndPushNotification({
+            user_id: assigned_to,
+            title: "Lead Assigned to You",
+            message: `${leadDisplay}${assignedLead.company ? ` (${assignedLead.company})` : ""} was assigned to you.`,
+            notification_type: "LEAD_ASSIGNED",
+            related_id: assignedLead.id,
+            related_type: "LEAD"
+        }).catch((err) => console.warn("Notification insert skipped:", err.message));
 
         return res.status(200).json({
             success: true,

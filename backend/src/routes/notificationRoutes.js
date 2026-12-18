@@ -11,8 +11,39 @@ const {
     getUnreadNotifications,
     markAsRead,
     markAllAsRead,
-    deleteNotification
+    deleteNotification,
+    saveDeviceToken,
+    removeDeviceToken,
+    getPushStatus,
+    sendTestPush
 } = require("../controllers/notificationController");
+
+
+// Mobile push token registration & status
+router.get(
+    "/push-status",
+    authenticate,
+    authorize("ADMIN"),
+    getPushStatus
+);
+
+router.post(
+    "/device-token",
+    authenticate,
+    saveDeviceToken
+);
+
+router.delete(
+    "/device-token",
+    authenticate,
+    removeDeviceToken
+);
+
+router.post(
+    "/test-push",
+    authenticate,
+    sendTestPush
+);
 
 
 // Create notification

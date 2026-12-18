@@ -1,4 +1,12 @@
 const pool = require("../config/db");
+const {
+    createAndPushNotification,
+    ensureDeviceTokensTable,
+    getFirebaseServiceAccount,
+    registerDeviceToken,
+    sendPushToUsers,
+    unregisterDeviceToken
+} = require("../services/pushNotifications");
 
 // CREATE NOTIFICATION
 const createNotification = async (req, res) => {
@@ -33,36 +41,20 @@ const createNotification = async (req, res) => {
             });
         }
 
-        const result = await pool.query(
-            `
-            INSERT INTO notifications
-            (
-                user_id,
-                title,
-                message,
-                notification_type,
-                related_id,
-                related_type,
-                scheduled_at
-            )
-            VALUES ($1,$2,$3,$4,$5,$6,$7)
-            RETURNING *
-            `,
-            [
-                user_id,
-                title,
-                message,
-                notification_type,
-                related_id || null,
-                related_type || null,
-                scheduled_at || null
-            ]
-        );
+        const created = await createAndPushNotification({
+            user_id,
+            title,
+            message,
+            notification_type,
+            related_id: related_id || null,
+            related_type: related_type || null,
+            scheduled_at: scheduled_at || null
+        });
 
         res.status(201).json({
             success: true,
             message: "Notification created successfully",
-            data: result.rows[0]
+            data: created
         });
 
     } catch (error) {
@@ -264,11 +256,131 @@ const deleteNotification = async (req, res) => {
 };
 
 
+// REGISTER MOBILE DEVICE PUSH TOKEN
+const saveDeviceToken = async (req, res) => {
+    try {
+        const token = req.body?.token;
+        const platform = req.body?.platform || "android";
+        const deviceName = req.body?.device_name || req.body?.deviceName || null;
+
+        if (!token || !String(token).trim()) {
+            return res.status(400).json({
+                success: false,
+                message: "Device token is required"
+            });
+        }
+
+        const saved = await registerDeviceToken({
+            userId: req.user.id,
+            token,
+            platform,
+            deviceName
+        });
+
+        res.status(200).json({
+            success: true,
+            message: "Device push token registered",
+            data: saved
+        });
+    } catch (error) {
+        console.error("Save device token error:", error);
+        res.status(500).json({
+            success: false,
+            message: "Internal server error"
+        });
+    }
+};
+
+// UNREGISTER MOBILE DEVICE PUSH TOKEN
+const removeDeviceToken = async (req, res) => {
+    try {
+        const token = req.body?.token || req.query?.token;
+        if (!token || !String(token).trim()) {
+            return res.status(400).json({
+                success: false,
+                message: "Device token is required"
+            });
+        }
+
+        const removed = await unregisterDeviceToken({
+            userId: req.user.id,
+            token
+        });
+
+        res.status(200).json({
+            success: true,
+            message: "Device push token removed",
+            removed
+        });
+    } catch (error) {
+        console.error("Remove device token error:", error);
+        res.status(500).json({
+            success: false,
+            message: "Internal server error"
+        });
+    }
+};
+
+// CHECK PUSH CONFIGURATION STATUS (safe metadata only)
+const getPushStatus = async (req, res) => {
+    try {
+        const creds = getFirebaseServiceAccount();
+        await ensureDeviceTokensTable();
+        const countRes = await pool.query(`SELECT COUNT(*)::INTEGER AS total FROM user_device_tokens`);
+
+        res.status(200).json({
+            success: true,
+            data: {
+                configured: Boolean(creds),
+                projectId: creds?.projectId || null,
+                registeredDevices: countRes.rows[0]?.total || 0
+            }
+        });
+    } catch (error) {
+        console.error("Push status error:", error);
+        res.status(500).json({
+            success: false,
+            message: "Internal server error"
+        });
+    }
+};
+
+// SEND TEST PUSH TO CURRENT USER (OR SPECIFIED USER FOR ADMIN)
+const sendTestPush = async (req, res) => {
+    try {
+        const isAdmin = String(req.user?.role || "").toUpperCase() === "ADMIN";
+        const targetUserId = isAdmin && req.body?.user_id ? Number(req.body.user_id) : req.user.id;
+        const title = String(req.body?.title || "Qiro CRM Test Notification").slice(0, 120);
+        const body = String(req.body?.message || "Push notifications are active for this device.").slice(0, 500);
+
+        const summary = await sendPushToUsers([targetUserId], {
+            title,
+            body,
+            data: { notification_type: "TEST_PUSH" }
+        });
+
+        res.status(200).json({
+            success: true,
+            data: summary
+        });
+    } catch (error) {
+        console.error("Test push error:", error);
+        res.status(500).json({
+            success: false,
+            message: "Failed to dispatch test push notification"
+        });
+    }
+};
+
 module.exports = {
     createNotification,
     getMyNotifications,
     getUnreadNotifications,
     markAsRead,
     markAllAsRead,
-    deleteNotification
+    deleteNotification,
+    saveDeviceToken,
+    removeDeviceToken,
+    getPushStatus,
+    sendTestPush
 };

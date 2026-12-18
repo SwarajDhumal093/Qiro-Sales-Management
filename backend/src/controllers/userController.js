@@ -294,10 +294,10 @@ const createUser = async (req, res) => {
             });
         }
 
-        if (hasIncentive && (normalizedRole !== "SALES_PERSON" || !Number.isFinite(incentivePercent) || incentivePercent < 0 || incentivePercent > 100)) {
+        if (hasIncentive && (normalizedRole !== "SALES_PERSON" || !Number.isFinite(incentivePercent) || incentivePercent < 10 || incentivePercent > 100)) {
             return res.status(400).json({
                 success: false,
-                message: "Incentive percentage must be between 0 and 100"
+                message: "Incentive percentage must be between 10% and 100%"
             });
         }
 
@@ -591,6 +591,15 @@ const updateUser = async (req, res) => {
 
         const hasTarget = target_amount !== undefined && String(target_amount).trim() !== "";
         const hasIncentive = incentive_percent !== undefined && String(incentive_percent).trim() !== "";
+        if (hasIncentive) {
+            const pct = Number(incentive_percent);
+            if (!Number.isFinite(pct) || pct < 10 || pct > 100) {
+                return res.status(400).json({
+                    success: false,
+                    message: "Incentive percentage must be between 10% and 100%"
+                });
+            }
+        }
         const startDate = target_start_date ? String(target_start_date).trim() : null;
         const endDate = target_end_date ? String(target_end_date).trim() : null;
         if (hasTarget || hasIncentive || startDate || endDate) {
@@ -613,7 +622,7 @@ const updateUser = async (req, res) => {
                 [
                     id,
                     hasTarget ? Number(target_amount) : 0,
-                    hasIncentive ? Number(incentive_percent) : 5,
+                    hasIncentive ? Number(incentive_percent) : 10,
                     targetMonth,
                     targetYear,
                     startDate,

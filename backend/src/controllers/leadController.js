@@ -1,5 +1,5 @@
 const pool = require("../config/db");
-const { prepareLeadLocations } = require("../services/leadLocation");
+const { prepareLeadLocations, enrichStoredLeadLocations } = require("../services/leadLocation");
 const ENGAGEMENT_STATUSES = ["LEAD_PROGRESS", "QUOTED", "INTERESTED", "LEAST_INTERESTED", "NOT_INTERESTED", "NOT_CONNECTED"];
 const LEAD_TEMPERATURES = ["HOT", "WARM", "COLD"];
 const isSelfAssignedRole = (role) =>
@@ -510,6 +510,8 @@ const getLeadById = async (req, res) => {
                 message: "Lead not found"
             });
         }
+
+        await enrichStoredLeadLocations(result.rows[0], pool);
 
         if (String(req.user.role).toUpperCase() !== "ADMIN" && String(result.rows[0].salesperson_location?.captured_by) !== String(req.user.id)) {
             delete result.rows[0].salesperson_location;

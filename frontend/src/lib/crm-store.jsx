@@ -304,34 +304,50 @@ const mapUsers = (res) =>
   }));
 
 const mapSales = (res) =>
-  (res?.data?.sales ?? []).map((s) => ({
-    id: s.invoice_number || `INV-${s.id}`,
-    customer:
-      fullName(s.lead_first_name, s.lead_last_name) ||
-      s.lead_company ||
-      s.deal_title ||
-      s.customer_code ||
-      "—",
-    company: s.lead_company || "",
-    amount: num(s.final_amount ?? s.sale_amount),
-    amountPaid: num(s.amount_paid),
-    advanceCredit: num(s.advance_credit),
-    totalCollected: ["CANCELLED", "REFUNDED"].includes(String(s.payment_status ?? "").toUpperCase())
+  (res?.data?.sales ?? []).map((s) => {
+    const paidWithGst = ["CANCELLED", "REFUNDED"].includes(String(s.payment_status ?? "").toUpperCase())
       ? 0
-      : num(s.amount_paid) + num(s.advance_credit),
-    totalBilled: num(s.final_amount ?? s.sale_amount) + num(s.advance_credit),
-    balanceDue: num(s.balance_due ?? Math.max(Number(s.final_amount ?? 0) - Number(s.amount_paid ?? 0), 0)),
-    date: dateLabel(s.sale_date || s.created_at),
-    status: titleCase(
-      s.payment_status === "PENDING"
-        ? "UNPAID"
-        : s.payment_status === "CANCELLED"
-          ? "REFUNDED"
-          : s.payment_status
-    ),
-    owner: s.assigned_user || "Unassigned",
-    raw: s
-  }));
+      : num(s.amount_paid) + num(s.advance_credit);
+    const gstModeUpper = String(s.gst_mode ?? "").toUpperCase();
+    const gstRateNum = num(s.gst_rate);
+    const finalAmtNum = num(s.final_amount);
+    const taxNum = num(s.tax);
+    const collectedExclGst =
+      paidWithGst <= 0
+        ? 0
+        : ["EXCLUSIVE", "INCLUSIVE"].includes(gstModeUpper) && gstRateNum > 0
+          ? Math.round((paidWithGst / (1 + gstRateNum / 100)) * 100) / 100
+          : finalAmtNum > 0 && taxNum > 0
+            ? Math.round(((paidWithGst * Math.max(0, finalAmtNum - taxNum)) / finalAmtNum) * 100) / 100
+            : paidWithGst;
+    return {
+      id: s.invoice_number || `INV-${s.id}`,
+      customer:
+        fullName(s.lead_first_name, s.lead_last_name) ||
+        s.lead_company ||
+        s.deal_title ||
+        s.customer_code ||
+        "—",
+      company: s.lead_company || "",
+      amount: num(s.final_amount ?? s.sale_amount),
+      amountPaid: num(s.amount_paid),
+      advanceCredit: num(s.advance_credit),
+      totalCollected: paidWithGst,
+      collectedExclGst,
+      totalBilled: num(s.final_amount ?? s.sale_amount) + num(s.advance_credit),
+      balanceDue: num(s.balance_due ?? Math.max(Number(s.final_amount ?? 0) - Number(s.amount_paid ?? 0), 0)),
+      date: dateLabel(s.sale_date || s.created_at),
+      status: titleCase(
+        s.payment_status === "PENDING"
+          ? "UNPAID"
+          : s.payment_status === "CANCELLED"
+            ? "REFUNDED"
+            : s.payment_status
+      ),
+      owner: s.assigned_user || "Unassigned",
+      raw: s
+    };
+  });
 
 const mapNotifications = (res) =>
   (res?.data ?? []).map((n) => ({

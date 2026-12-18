@@ -12,6 +12,7 @@ const {
 
 const authenticate = require("../middleware/authMiddleware");
 const authorize = require("../middleware/roleMiddleware");
+const { lookupCityLocation } = require("../services/leadLocation");
 
 const router = express.Router();
 
@@ -27,6 +28,27 @@ router.get(
     authenticate,
     authorize("ADMIN", "SALES_MANAGER", "SALES_PERSON"),
     getLeads
+);
+
+router.get(
+    "/location-lookup",
+    authenticate,
+    authorize("ADMIN", "SALES_MANAGER", "SALES_PERSON"),
+    async (req, res) => {
+        try {
+            const city = String(req.query?.city || "").trim();
+            const address = String(req.query?.address || "").trim();
+            const country = String(req.query?.country || "").trim();
+            if (city.length < 2) {
+                return res.json({ success: true, data: null });
+            }
+            const resolved = await lookupCityLocation(city, address, country);
+            return res.json({ success: true, data: resolved });
+        } catch (error) {
+            console.error("Location lookup error:", error);
+            return res.json({ success: true, data: null });
+        }
+    }
 );
 
 router.get(

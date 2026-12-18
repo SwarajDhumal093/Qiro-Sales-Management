@@ -143,9 +143,9 @@ function StatCard({
       type={onClick ? "button" : undefined}
       onClick={onClick}
       className={cn(
-        "crm-stat qiro-card w-full rounded-[14px] border border-[#E2E8F0] border-l-4 bg-white p-5 text-left shadow-[0_2px_10px_rgba(15,23,42,0.06)]",
+        "crm-stat qiro-card w-full rounded-[14px] border border-[#E2E8F0] border-l-4 bg-white p-5 text-left shadow-[0_2px_10px_rgba(15,23,42,0.06)] transition-all",
         accentClass,
-        onClick && "cursor-pointer"
+        onClick && "cursor-pointer hover:-translate-y-0.5 hover:border-[#18476C]/40 hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#18476C]"
       )}
     >
       <div className="flex items-center justify-between gap-2">

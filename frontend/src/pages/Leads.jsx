@@ -381,6 +381,7 @@ export default function Leads() {
       ) : null}
 
       {rows.some(l => l.raw?.client_location?.provider === "geoapify" || (isAdmin && l.raw?.salesperson_location?.provider === "geoapify")) && <p className="text-xs text-muted-foreground">Geocoding: <a className="underline" href="https://www.geoapify.com/" target="_blank" rel="noopener noreferrer">Geoapify</a> · <a className="underline" href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">OpenStreetMap contributors</a></p>}
+      {rows.some(l => l.raw?.client_location?.provider === "google" || (isAdmin && l.raw?.salesperson_location?.provider === "google")) && <p className="text-xs text-muted-foreground">Geocoding by Google Maps</p>}
       <TableShell>
         <thead>
           <tr>

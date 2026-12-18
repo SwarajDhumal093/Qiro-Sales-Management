@@ -66,9 +66,9 @@ test("employee area lookup explicitly opted in, rounded, and no street retained"
   let calls=0;
   global.fetch=async url=>{
     calls++;
-    assert.equal(url.searchParams.get("lat"),"18.52");
-    assert.equal(url.searchParams.get("lon"),"73.86");
-    return {ok:true,json:async()=>({results:[{lat:18.52,lon:73.86,formatted:"Example street",city:"Pune",state:"Maharashtra",postcode:"411001"}]})};
+    assert.equal(url.searchParams.get("lat"),"18.520");
+    assert.equal(url.searchParams.get("lon"),"73.857");
+    return {ok:true,json:async()=>({results:[{lat:18.52,lon:73.857,formatted:"Example street",city:"Pune",state:"Maharashtra",postcode:"411001"}]})};
   };
   try {
     const d={...device,latitude:18.51999,longitude:73.8567};
@@ -86,4 +86,101 @@ test("employee area lookup explicitly opted in, rounded, and no street retained"
     assert.equal(failed.salesperson.latitude,d.latitude);
     assert.equal(failed.salesperson.city,undefined);
   } finally {global.fetch=oldFetch;if(old===undefined)delete process.env.GEOAPIFY_API_KEY;else process.env.GEOAPIFY_API_KEY=old;}
+});
+test("Google Maps Geocoding API forward and reverse routes with AIza detection", async () => {
+  const oldGoogle = process.env.GOOGLE_MAPS_API_KEY;
+  const oldGeoapify = process.env.GEOAPIFY_API_KEY;
+  const oldFetch = global.fetch;
+  delete process.env.GOOGLE_MAPS_API_KEY;
+  process.env.GEOAPIFY_API_KEY = "AIzaTestGoogleKey";
+  const routes = [];
+  global.fetch = async (url) => {
+    routes.push(url.toString());
+    assert.equal(url.hostname, "maps.googleapis.com");
+    assert.equal(url.searchParams.get("key"), "AIzaTestGoogleKey");
+    return {
+      ok: true,
+      json: async () => ({
+        status: "OK",
+        results: [
+          {
+            formatted_address: "Warje, Pune, Maharashtra 411058, India",
+            geometry: { location: { lat: 18.4865, lng: 73.7968 } },
+            address_components: [
+              { long_name: "Warje", types: ["sublocality_level_1", "sublocality"] },
+              { long_name: "Pune", types: ["locality"] },
+              { long_name: "Maharashtra", types: ["administrative_area_level_1"] },
+              { long_name: "411058", types: ["postal_code"] },
+              { long_name: "India", types: ["country"] }
+            ]
+          }
+        ]
+      })
+    };
+  };
+  try {
+    const res = await prepareLeadLocations({ client_location: { address: "Warje", city: "Pune", lookup: true } }, employee);
+    assert.equal(res.client.provider, "google");
+    assert.equal(res.client.pincode, "411058");
+    assert.equal(res.client.state, "Maharashtra");
+    assert.equal(routes.length, 1);
+  } finally {
+    global.fetch = oldFetch;
+    if (oldGoogle === undefined) delete process.env.GOOGLE_MAPS_API_KEY;
+    else process.env.GOOGLE_MAPS_API_KEY = oldGoogle;
+    if (oldGeoapify === undefined) delete process.env.GEOAPIFY_API_KEY;
+    else process.env.GEOAPIFY_API_KEY = oldGeoapify;
+  }
+});
+test("confirmed visit reuses exact reverse-geocode city for salesperson without street or pincode", async () => {
+  const oldGoogle = process.env.GOOGLE_MAPS_API_KEY;
+  const oldGeoapify = process.env.GEOAPIFY_API_KEY;
+  const oldFetch = global.fetch;
+  delete process.env.GOOGLE_MAPS_API_KEY;
+  process.env.GEOAPIFY_API_KEY = "AIzaTestGoogleKey";
+  let calls = 0;
+  global.fetch = async (url) => {
+    calls++;
+    assert.equal(url.searchParams.get("latlng"), "18.59659,73.73588");
+    return {
+      ok: true,
+      json: async () => ({
+        status: "OK",
+        results: [
+          {
+            formatted_address: "Phase 1, Rajiv Gandhi Infotech Park, Hinjawadi, Maharashtra 411057, India",
+            geometry: { location: { lat: 18.59659, lng: 73.73588 } },
+            address_components: [
+              { long_name: "Hinjawadi", types: ["locality"] },
+              { long_name: "Maharashtra", types: ["administrative_area_level_1"] },
+              { long_name: "411057", types: ["postal_code"] },
+              { long_name: "India", types: ["country"] }
+            ]
+          }
+        ]
+      })
+    };
+  };
+  try {
+    const res = await prepareLeadLocations(
+      {
+        client_location: { use_visit_location: true, lookup: true },
+        salesperson_location: { latitude: 18.59659, longitude: 73.73588, accuracy: 92, consent: true, resolve_area: true }
+      },
+      employee
+    );
+    assert.equal(calls, 1);
+    assert.equal(res.client.city, "Hinjawadi");
+    assert.equal(res.salesperson.city, "Hinjawadi");
+    assert.equal(res.salesperson.state, "Maharashtra");
+    assert.equal(res.salesperson.country, "India");
+    assert.equal(res.salesperson.address, undefined);
+    assert.equal(res.salesperson.pincode, undefined);
+  } finally {
+    global.fetch = oldFetch;
+    if (oldGoogle === undefined) delete process.env.GOOGLE_MAPS_API_KEY;
+    else process.env.GOOGLE_MAPS_API_KEY = oldGoogle;
+    if (oldGeoapify === undefined) delete process.env.GEOAPIFY_API_KEY;
+    else process.env.GEOAPIFY_API_KEY = oldGeoapify;
+  }
 });

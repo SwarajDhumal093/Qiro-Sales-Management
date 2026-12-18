@@ -5,6 +5,7 @@ import { api } from "../lib/api";
 import { AppShell, TableShell, Th, Td } from "../components/crm/AppShell";
 import { Avatar, Chip, LoadingDots, initialsOf } from "../components/crm/ui-bits";
 import { EmptyRow } from "../components/crm/form";
+import { AttendanceLocation } from "../components/crm/LeadLocationFields";
 import "./admin-attendance.css";
 
 const dateKey = value => new Intl.DateTimeFormat("sv-SE", {timeZone:"Asia/Kolkata",year:"numeric",month:"2-digit",day:"2-digit"}).format(new Date(value));
@@ -167,10 +168,12 @@ export default function AdminAttendance(){
                     {p.leaves.length} leave record{p.leaves.length === 1 ? "" : "s"}
                   </Td>
                   <Td className="whitespace-nowrap text-xs font-medium tabular-nums text-foreground">
-                    {stamp(latest?.checked_in_at)}
+                    <div>{stamp(latest?.checked_in_at)}</div>
+                    {latest?.check_in_location ? <AttendanceLocation location={latest.check_in_location} compact /> : null}
                   </Td>
                   <Td className="whitespace-nowrap text-xs font-medium tabular-nums text-foreground">
-                    {stamp(latest?.checked_out_at)}
+                    <div>{stamp(latest?.checked_out_at)}</div>
+                    {latest?.check_out_location ? <AttendanceLocation location={latest.check_out_location} compact /> : null}
                   </Td>
                   <Td className="text-right" onClick={(e) => e.stopPropagation()}>
                     <button
@@ -198,7 +201,9 @@ export default function AdminAttendance(){
                           <thead>
                             <tr>
                               <Th>Check in</Th>
+                              <Th>Check-in location</Th>
                               <Th>Check out</Th>
+                              <Th>Check-out location</Th>
                               <Th>Working duration</Th>
                               <Th>Status</Th>
                             </tr>
@@ -207,7 +212,9 @@ export default function AdminAttendance(){
                             {p.rows.map((r) => (
                               <tr key={r.id}>
                                 <Td className="whitespace-nowrap text-xs tabular-nums">{stamp(r.checked_in_at)}</Td>
+                                <Td><AttendanceLocation location={r.check_in_location} /></Td>
                                 <Td className="whitespace-nowrap text-xs tabular-nums">{stamp(r.checked_out_at)}</Td>
+                                <Td><AttendanceLocation location={r.check_out_location} /></Td>
                                 <Td className="text-xs font-medium">{duration(r)}</Td>
                                 <Td>
                                   <Chip tone={chipTone(r.checked_out_at ? "Completed" : "Checked in")} dot>
@@ -217,7 +224,7 @@ export default function AdminAttendance(){
                               </tr>
                             ))}
                             {!p.rows.length ? (
-                              <EmptyRow colSpan={4} message="No recorded attendance for this selection." />
+                              <EmptyRow colSpan={6} message="No recorded attendance for this selection." />
                             ) : null}
                           </tbody>
                         </TableShell>

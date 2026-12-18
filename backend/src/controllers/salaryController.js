@@ -1,158 +1,102 @@
 const pool = require("../config/db");
 
+const PAID_INVOICE_EXCL_GST_EXPR = `
+    CASE
+        WHEN UPPER(payment_status) IN ('CANCELLED', 'REFUNDED') THEN 0
+        WHEN UPPER(COALESCE(gst_mode, '')) IN ('EXCLUSIVE', 'INCLUSIVE') AND COALESCE(gst_rate, 0) > 0
+            THEN ROUND(((COALESCE(amount_paid, 0) + COALESCE(advance_credit, 0)) / (1 + (gst_rate / 100.0)))::numeric, 2)
+        WHEN COALESCE(final_amount, 0) > 0 AND COALESCE(tax, 0) > 0
+            THEN ROUND(((COALESCE(amount_paid, 0) + COALESCE(advance_credit, 0)) * GREATEST(0, final_amount - tax) / final_amount)::numeric, 2)
+        ELSE COALESCE(amount_paid, 0) + COALESCE(advance_credit, 0)
+    END
+`;
+
 /**
- * IT Industry Standard Commission & Bonus Calculator:
- * - < 80% target: 0% bonus (threshold not reached)
- * - 80% - 99% target: Partial bonus (50% of declared incentive)
- * - 100% - 120% target: 100% of declared incentive/bonus %
- * - > 120% target (Accelerator Tier): 100% bonus + 2.5% accelerator on the surplus overachievement
+ * Fixed ₹10,000 Step Slab Incentive Calculator (Minimum 10% rate):
+ * Incentive is `rate`% (minimum 10%) of the minimum threshold of each ₹1,00,000 sales bracket
+ * on paid invoices excluding GST:
+ * - ₹1,00,000 - ₹1,99,999 -> ₹10,000 (10.0% down to 5.02% effective)
+ * - ₹2,00,000 - ₹2,99,999 -> ₹20,000 (10.0% down to 6.69% effective)
+ * - ₹3,00,000 - ₹3,99,999 -> ₹30,000 (10.0% down to 7.52% effective)
+ * - ₹4,00,000 - ₹4,99,999 -> ₹40,000 (10.0% down to 8.02% effective)
  */
 function calculateBonus(achieved, target, incentivePercent, fixedBonus = 0) {
     const ach = Number(achieved) || 0;
     const tgt = Number(target) || 0;
-    const rate = Number(incentivePercent) || 0;
+    const rate = Math.max(10, Number(incentivePercent) || 10);
     const baseBonus = Number(fixedBonus) || 0;
 
-    if (tgt <= 0) {
-        return {
-            completionRate: 0,
-            earnedBonus: baseBonus,
-            status: "No Target",
-            tier: "STANDARD",
-            acceleratorAmount: 0
-        };
-    }
+    const completionRate = tgt > 0 ? Math.round((ach / tgt) * 1000) / 10 : 0;
+    const slabIndex = Math.floor(ach / 100000);
+    const slabThreshold = slabIndex * 100000;
+    const slabIncentive = slabIndex >= 1 ? Math.round((slabThreshold * rate) / 100) : 0;
+    const earnedBonus = slabIncentive + baseBonus;
+    const effectiveRate = ach > 0 && slabIncentive > 0
+        ? Math.round((slabIncentive / ach) * 10000) / 100
+        : 0;
 
-    const completionRate = Math.round((ach / tgt) * 100 * 10) / 10;
-    let earnedBonus = 0;
-    let acceleratorAmount = 0;
     let status = "In Progress";
-    let tier = "BELOW_TARGET";
+    let tier = "BELOW_SLAB";
 
-    if (completionRate >= 120) {
-        // Accelerator tier: Full incentive on target + bonus rate + 2.5% on surplus
-        const standardIncentive = (tgt * rate) / 100;
-        const surplus = ach - tgt;
-        const surplusBonus = (surplus * (rate + 2.5)) / 100;
-        acceleratorAmount = Math.round(surplusBonus);
-        earnedBonus = Math.round(standardIncentive + surplusBonus + baseBonus);
+    if (tgt <= 0 && slabIndex < 1) {
+        status = "No Target";
+        tier = "STANDARD";
+    } else if (tgt > 0 && completionRate >= 120) {
         status = "Overachieved 🚀";
-        tier = "ACCELERATOR";
-    } else if (completionRate >= 100) {
-        // 100% - 119%: Full standard incentive on achieved
-        earnedBonus = Math.round(((ach * rate) / 100) + baseBonus);
+        tier = "SLAB_OVERACHIEVED";
+    } else if (tgt > 0 && completionRate >= 100) {
         status = "Target Achieved 🎉";
-        tier = "ACHIEVED";
-    } else if (completionRate >= 80) {
-        // 80% - 99%: Partial payout (50% of incentive)
-        earnedBonus = Math.round(((ach * (rate * 0.5)) / 100));
-        status = "Near Target";
-        tier = "PARTIAL";
+        tier = "SLAB_ACHIEVED";
+    } else if (slabIndex >= 1) {
+        status = `Tier ${slabIndex} Unlocked`;
+        tier = `SLAB_${slabIndex}`;
     } else {
-        earnedBonus = 0;
         status = "In Progress";
-        tier = "BELOW_TARGET";
+        tier = "BELOW_SLAB";
     }
 
     return {
         completionRate,
         earnedBonus,
+        slabIncentive,
+        slabThreshold,
+        slabIndex,
+        effectiveRate,
+        incentiveRate: rate,
         status,
         tier,
-        acceleratorAmount
+        acceleratorAmount: 0
     };
 }
 
 /**
- * Fetch achieved sales for a salesperson within a given date range or month & year
+ * Fetch achieved sales strictly from paid Invoice (sales) amounts excluding GST.
  */
 async function getAchievedSales(userId, month, year, startDate = null, endDate = null) {
     try {
         if (startDate && endDate) {
             const rangedRes = await pool.query(
-                `SELECT
-                    COALESCE((
-                        SELECT SUM(
-                            CASE WHEN UPPER(payment_status) IN ('CANCELLED', 'REFUNDED') THEN 0
-                                 ELSE COALESCE(amount_paid, 0) + COALESCE(advance_credit, 0)
-                            END
-                        )
-                        FROM sales
-                        WHERE assigned_to = $1
-                          AND COALESCE(sale_date, (created_at AT TIME ZONE 'Asia/Kolkata')::date) >= $2::date
-                          AND COALESCE(sale_date, (created_at AT TIME ZONE 'Asia/Kolkata')::date) <= $3::date
-                    ), 0) +
-                    COALESCE((
-                        SELECT SUM(p.payable_amount)
-                        FROM proforma_invoices p
-                        WHERE p.assigned_to = $1
-                          AND UPPER(p.status) = 'PAID'
-                          AND (p.quotation_id IS NULL OR NOT EXISTS (SELECT 1 FROM sales s WHERE s.quotation_id = p.quotation_id))
-                          AND (p.created_at AT TIME ZONE 'Asia/Kolkata')::date >= $2::date
-                          AND (p.created_at AT TIME ZONE 'Asia/Kolkata')::date <= $3::date
-                    ), 0) AS total_sales`,
-                [userId, startDate, endDate]
-            );
-            const rangedTotal = Number(rangedRes.rows[0]?.total_sales) || 0;
-            if (rangedTotal > 0) return rangedTotal;
-
-            const rangedDealsRes = await pool.query(
-                `SELECT COALESCE(SUM(amount), 0) AS total_deals
-                 FROM deals
+                `SELECT COALESCE(SUM(${PAID_INVOICE_EXCL_GST_EXPR}), 0) AS total_sales
+                 FROM sales
                  WHERE assigned_to = $1
-                   AND stage = 'CLOSED_WON'
-                   AND COALESCE(actual_close_date, updated_at::date, created_at::date) >= $2::date
-                   AND COALESCE(actual_close_date, updated_at::date, created_at::date) <= $3::date`,
+                   AND COALESCE(sale_date, (created_at AT TIME ZONE 'Asia/Kolkata')::date) >= $2::date
+                   AND COALESCE(sale_date, (created_at AT TIME ZONE 'Asia/Kolkata')::date) <= $3::date`,
                 [userId, startDate, endDate]
             );
-            return Number(rangedDealsRes.rows[0]?.total_deals) || 0;
+            return Number(rangedRes.rows[0]?.total_sales) || 0;
         }
 
         const salesQuery = `
-            SELECT
-                COALESCE((
-                    SELECT SUM(
-                        CASE WHEN UPPER(payment_status) IN ('CANCELLED', 'REFUNDED') THEN 0
-                             ELSE COALESCE(amount_paid, 0) + COALESCE(advance_credit, 0)
-                        END
-                    )
-                    FROM sales
-                    WHERE assigned_to = $1
-                      AND (
-                        (EXTRACT(MONTH FROM sale_date) = $2 AND EXTRACT(YEAR FROM sale_date) = $3)
-                        OR (sale_date IS NULL AND EXTRACT(MONTH FROM (created_at AT TIME ZONE 'Asia/Kolkata')) = $2 AND EXTRACT(YEAR FROM (created_at AT TIME ZONE 'Asia/Kolkata')) = $3)
-                      )
-                ), 0) +
-                COALESCE((
-                    SELECT SUM(p.payable_amount)
-                    FROM proforma_invoices p
-                    WHERE p.assigned_to = $1
-                      AND UPPER(p.status) = 'PAID'
-                      AND (p.quotation_id IS NULL OR NOT EXISTS (SELECT 1 FROM sales s WHERE s.quotation_id = p.quotation_id))
-                      AND EXTRACT(MONTH FROM (p.created_at AT TIME ZONE 'Asia/Kolkata')) = $2
-                      AND EXTRACT(YEAR FROM (p.created_at AT TIME ZONE 'Asia/Kolkata')) = $3
-                ), 0) AS total_sales
+            SELECT COALESCE(SUM(${PAID_INVOICE_EXCL_GST_EXPR}), 0) AS total_sales
+            FROM sales
+            WHERE assigned_to = $1
+              AND (
+                (EXTRACT(MONTH FROM sale_date) = $2 AND EXTRACT(YEAR FROM sale_date) = $3)
+                OR (sale_date IS NULL AND EXTRACT(MONTH FROM (created_at AT TIME ZONE 'Asia/Kolkata')) = $2 AND EXTRACT(YEAR FROM (created_at AT TIME ZONE 'Asia/Kolkata')) = $3)
+              )
         `;
         const salesRes = await pool.query(salesQuery, [userId, month, year]);
-        let total = Number(salesRes.rows[0]?.total_sales) || 0;
-
-        if (total === 0) {
-            const dealsQuery = `
-                SELECT COALESCE(SUM(amount), 0) AS total_deals
-                FROM deals
-                WHERE assigned_to = $1
-                  AND stage = 'CLOSED_WON'
-                  AND (
-                    (EXTRACT(MONTH FROM actual_close_date) = $2 AND EXTRACT(YEAR FROM actual_close_date) = $3)
-                    OR (actual_close_date IS NULL AND EXTRACT(MONTH FROM updated_at) = $2 AND EXTRACT(YEAR FROM updated_at) = $3)
-                    OR (actual_close_date IS NULL AND EXTRACT(MONTH FROM created_at) = $2 AND EXTRACT(YEAR FROM created_at) = $3)
-                  )
-            `;
-            const dealsRes = await pool.query(dealsQuery, [userId, month, year]);
-            total = Number(dealsRes.rows[0]?.total_deals) || 0;
-        }
-
-        return total;
+        return Number(salesRes.rows[0]?.total_sales) || 0;
     } catch (err) {
         console.error("Error calculating achieved sales:", err.message);
         return 0;
@@ -202,10 +146,7 @@ async function buildCompensationSnapshot(userId, profileRow, month, year) {
     }
 
     const targetAmount = Number(profileRow.target_amount) || 0;
-    const incentivePercent =
-        profileRow.incentive_percent !== undefined && profileRow.incentive_percent !== null
-            ? Number(profileRow.incentive_percent) || 0
-            : 0;
+    const incentivePercent = Math.max(10, Number(profileRow.incentive_percent) || 10);
     const fixedBonus = Number(profileRow.bonus) || 0;
 
     const bonusCalc = calculateBonus(achievedSales, targetAmount, incentivePercent, fixedBonus);
@@ -236,6 +177,9 @@ async function buildCompensationSnapshot(userId, profileRow, month, year) {
             status: bonusCalc.status,
             tier: bonusCalc.tier,
             incentivePercent,
+            effectiveRate: bonusCalc.effectiveRate,
+            slabIncentive: bonusCalc.slabIncentive,
+            slabThreshold: bonusCalc.slabThreshold,
             earnedBonus: bonusCalc.earnedBonus,
             acceleratorAmount: bonusCalc.acceleratorAmount
         },
@@ -370,7 +314,7 @@ const updateSalaryProfile = async (req, res) => {
             deductions = 0,
             bonus = 0,
             target_amount = 0,
-            incentive_percent = 5,
+            incentive_percent = 10,
             target_month,
             target_year,
             target_start_date,
@@ -381,6 +325,12 @@ const updateSalaryProfile = async (req, res) => {
             return res.status(400).json({
                 success: false,
                 message: "Basic salary is required"
+            });
+        }
+        if (Number(incentive_percent) < 10 || Number(incentive_percent) > 100) {
+            return res.status(400).json({
+                success: false,
+                message: "Incentive rate must be between 10% and 100%"
             });
         }
 
@@ -504,43 +454,21 @@ const getSalaryData = async (userId, month, year) => {
     const unpaidLeave = numeric(leaveResult.rows[0].unpaid_leave);
     const achievedResult = targetPeriod === "WEEKLY"
         ? await pool.query(
-            `SELECT
-                COALESCE((
-                    SELECT SUM(CASE WHEN UPPER(payment_status) IN ('CANCELLED', 'REFUNDED') THEN 0 ELSE COALESCE(amount_paid, 0) + COALESCE(advance_credit, 0) END)
-                    FROM sales
-                    WHERE assigned_to = $1
-                      AND COALESCE(sale_date, (created_at AT TIME ZONE 'Asia/Kolkata')::date) >= $2::date
-                      AND COALESCE(sale_date, (created_at AT TIME ZONE 'Asia/Kolkata')::date) < ($2::date + INTERVAL '7 days')
-                ), 0) +
-                COALESCE((
-                    SELECT SUM(p.payable_amount)
-                    FROM proforma_invoices p
-                    WHERE p.assigned_to = $1 AND UPPER(p.status) = 'PAID'
-                      AND (p.quotation_id IS NULL OR NOT EXISTS (SELECT 1 FROM sales s WHERE s.quotation_id = p.quotation_id))
-                      AND (p.created_at AT TIME ZONE 'Asia/Kolkata')::date >= $2::date
-                      AND (p.created_at AT TIME ZONE 'Asia/Kolkata')::date < ($2::date + INTERVAL '7 days')
-                ), 0) AS achieved_sales`,
+            `SELECT COALESCE(SUM(${PAID_INVOICE_EXCL_GST_EXPR}), 0) AS achieved_sales
+             FROM sales
+             WHERE assigned_to = $1
+               AND COALESCE(sale_date, (created_at AT TIME ZONE 'Asia/Kolkata')::date) >= $2::date
+               AND COALESCE(sale_date, (created_at AT TIME ZONE 'Asia/Kolkata')::date) < ($2::date + INTERVAL '7 days')`,
             [userId, profile.target_week_start]
         )
         : await pool.query(
-            `SELECT
-                COALESCE((
-                    SELECT SUM(CASE WHEN UPPER(payment_status) IN ('CANCELLED', 'REFUNDED') THEN 0 ELSE COALESCE(amount_paid, 0) + COALESCE(advance_credit, 0) END)
-                    FROM sales
-                    WHERE assigned_to = $1
-                      AND (
-                        (EXTRACT(MONTH FROM sale_date) = $2 AND EXTRACT(YEAR FROM sale_date) = $3)
-                        OR (sale_date IS NULL AND EXTRACT(MONTH FROM (created_at AT TIME ZONE 'Asia/Kolkata')) = $2 AND EXTRACT(YEAR FROM (created_at AT TIME ZONE 'Asia/Kolkata')) = $3)
-                      )
-                ), 0) +
-                COALESCE((
-                    SELECT SUM(p.payable_amount)
-                    FROM proforma_invoices p
-                    WHERE p.assigned_to = $1 AND UPPER(p.status) = 'PAID'
-                      AND (p.quotation_id IS NULL OR NOT EXISTS (SELECT 1 FROM sales s WHERE s.quotation_id = p.quotation_id))
-                      AND EXTRACT(MONTH FROM (p.created_at AT TIME ZONE 'Asia/Kolkata')) = $2
-                      AND EXTRACT(YEAR FROM (p.created_at AT TIME ZONE 'Asia/Kolkata')) = $3
-                ), 0) AS achieved_sales`,
+            `SELECT COALESCE(SUM(${PAID_INVOICE_EXCL_GST_EXPR}), 0) AS achieved_sales
+             FROM sales
+             WHERE assigned_to = $1
+               AND (
+                 (EXTRACT(MONTH FROM sale_date) = $2 AND EXTRACT(YEAR FROM sale_date) = $3)
+                 OR (sale_date IS NULL AND EXTRACT(MONTH FROM (created_at AT TIME ZONE 'Asia/Kolkata')) = $2 AND EXTRACT(YEAR FROM (created_at AT TIME ZONE 'Asia/Kolkata')) = $3)
+               )`,
             [userId, targetMonth + 1, targetYear]
         );
     const achievedSales = Number(achievedResult.rows[0].achieved_sales || 0);

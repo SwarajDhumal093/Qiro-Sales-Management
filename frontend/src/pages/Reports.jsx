@@ -171,13 +171,15 @@ export default function Reports() {
       const profile = reportProfiles.find((pr) => String(pr.user?.id) === String(person.id));
 
       const totalBilled = pSales.reduce((s, row) => s + Number(row.totalBilled ?? row.amount ?? 0), 0);
-      const collectedRevenue = pSales.reduce((s, row) => s + Number(row.totalCollected ?? row.amountPaid ?? 0), 0);
+      const collectedRevenue = pSales.reduce((s, row) => s + Number(row.collectedExclGst ?? row.totalCollected ?? row.amountPaid ?? 0), 0);
+      const collectedExclGst = pSales.reduce((s, row) => s + Number(row.collectedExclGst ?? row.totalCollected ?? row.amountPaid ?? 0), 0);
       const pendingRevenue = pSales.reduce((s, row) => s + Number(row.balanceDue || 0), 0);
       const closedDeals = pDeals.filter((d) => d.stage === "Deal done").length;
       const targetAmt = Number(profile?.target?.targetAmount || 0);
-      const incentivePct = Number(profile?.target?.incentivePercent ?? 5);
+      const incentivePct = Number(profile?.target?.incentivePercent ?? 0);
       const earnedBonus = Number(profile?.target?.earnedBonus || 0);
-      const completion = targetAmt > 0 ? Math.round((collectedRevenue / targetAmt) * 1000) / 10 : 0;
+      const achievedForTarget = profile?.target?.achievedSales !== undefined ? Number(profile.target.achievedSales) : collectedExclGst;
+      const completion = targetAmt > 0 ? Math.round((achievedForTarget / targetAmt) * 1000) / 10 : 0;
 
       return {
         id: person.id,
@@ -225,11 +227,13 @@ export default function Reports() {
   const revenueSummary = useMemo(() => {
     const totalBilled = sales.reduce((s, row) => s + Number(row.totalBilled ?? row.amount ?? 0), 0);
     const totalCollected = sales.reduce((s, row) => s + Number(row.totalCollected ?? row.amountPaid ?? 0), 0);
+    const totalCollectedExclGst = sales.reduce((s, row) => s + Number(row.collectedExclGst ?? row.totalCollected ?? row.amountPaid ?? 0), 0);
     const totalPending = sales.reduce((s, row) => s + Number(row.balanceDue || 0), 0);
     const totalGst = sales.reduce((s, row) => s + Number(row.raw?.tax || 0), 0);
     return {
       totalBilled,
       totalCollected,
+      totalCollectedExclGst,
       totalPending,
       totalGst,
       invoiceCount: sales.length
@@ -312,7 +316,7 @@ export default function Reports() {
         `Target Sales: ${currency(singleRep.targetAmount)} (${singleRep.completion}% achieved)`,
         `Incentive Rate: ${singleRep.incentivePercent}% · Earned Bonus: ${currency(singleRep.earnedBonus)}`,
         `Total Invoiced: ${currency(singleRep.totalBilled)}`,
-        `Revenue Collected: ${currency(singleRep.collectedRevenue)}`,
+        `Revenue Collected (Excl. GST): ${currency(singleRep.collectedRevenue)}`,
         `Pending Receivables: ${currency(singleRep.pendingRevenue)}`
       ]);
       const repInvoices = filterBySalesperson(allSales, { id: singleRep.id, name: singleRep.name });
@@ -332,9 +336,9 @@ export default function Reports() {
       "Total Revenue Report",
       [
         `Total Invoiced: ${currency(revenueSummary.totalBilled)}`,
-        `Total Revenue Collected: ${currency(revenueSummary.totalCollected)}`,
+        `Collected Revenue (Excl. GST): ${currency(revenueSummary.totalCollectedExclGst)}`,
+        `Collected Revenue (With GST): ${currency(revenueSummary.totalCollected)}`,
         `Pending Receivables: ${currency(revenueSummary.totalPending)}`,
-        `Total GST: ${currency(revenueSummary.totalGst)}`,
         `Total Invoices: ${revenueSummary.invoiceCount}`
       ]
     );
@@ -342,7 +346,7 @@ export default function Reports() {
       "Individual Salesperson Performance",
       individualReports.map(
         (r) =>
-          `${r.name} | Leads: ${r.leadsCount} | Closed: ${r.closedDeals} | Target: ${currency(r.targetAmount)} (${r.completion}%) | Collected: ${currency(r.collectedRevenue)}`
+          `${r.name} | Leads: ${r.leadsCount} | Closed: ${r.closedDeals} | Target: ${currency(r.targetAmount)} (${r.completion}%) | Collected (Excl. GST): ${currency(r.collectedRevenue)}`
       )
     );
     section(
@@ -410,11 +414,18 @@ export default function Reports() {
               accentClass="border-l-[#18476C]"
             />
             <StatCard
-              label="Collected Revenue"
-              value={currency(revenueSummary.totalCollected)}
+              label="Collected Revenue (Excl. GST)"
+              value={currency(revenueSummary.totalCollectedExclGst)}
               icon={TrendingUp}
               accentClass="border-l-[#16A34A]"
               valueClass="text-emerald-700"
+            />
+            <StatCard
+              label="Collected Revenue (With GST)"
+              value={currency(revenueSummary.totalCollected)}
+              icon={UsersIcon}
+              accentClass="border-l-[#7C3AED]"
+              valueClass="text-[#7C3AED]"
             />
             <StatCard
               label="Pending Receivables"
@@ -422,12 +433,6 @@ export default function Reports() {
               icon={Wallet}
               accentClass="border-l-[#D97706]"
               valueClass="text-amber-700"
-            />
-            <StatCard
-              label="Total GST"
-              value={currency(revenueSummary.totalGst)}
-              icon={UsersIcon}
-              accentClass="border-l-[#7C3AED]"
             />
           </div>
 
@@ -478,7 +483,7 @@ export default function Reports() {
                 <Th className="text-right">Closed Deals</Th>
                 <Th className="text-right">Target Sales</Th>
                 <Th className="text-right">Incentive %</Th>
-                <Th className="text-right">Revenue Collected</Th>
+                <Th className="text-right">Revenue Collected (Excl. GST)</Th>
                 <Th className="text-right">Pending</Th>
                 <Th className="text-right">PDF</Th>
               </tr>

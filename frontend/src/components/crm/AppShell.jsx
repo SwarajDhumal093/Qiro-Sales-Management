@@ -32,6 +32,7 @@ import { api, getToken, setSession } from "../../lib/api";
 import { buildFields, ProfileDrawer, ProfilePortrait } from "./AdminProfile";
 import { Avatar, QiroWhiteBrand } from "./ui-bits";
 import { OverdueReminder } from "./OverdueReminder";
+import { LocationConsentBanner } from "./LocationConsentBanner";
 
 const navItems = [
   { to: "/", label: "Dashboard", icon: LayoutDashboard },
@@ -465,6 +466,7 @@ function AppShell({
           )}
 
           <div key={location.pathname} className="qiro-page-enter space-y-6">
+            <LocationConsentBanner />
             <OverdueReminder />
             {children}
           </div>

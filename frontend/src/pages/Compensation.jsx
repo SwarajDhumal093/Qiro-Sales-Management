@@ -129,16 +129,16 @@ function SalaryModal({ open, profile, onClose }) {
             />
           </Field>
 
-          <Field label="Incentive rate after reaching target (%)" required>
+          <Field label="Incentive rate (% · min 10%)" required>
             <Input
               type="number"
               name="incentive_percent"
-              defaultValue={profile.configured === false ? "" : target.incentivePercent}
+              defaultValue={profile.configured === false ? 10 : Math.max(10, Number(target.incentivePercent) || 10)}
               required
-              min="0"
-              max="50"
+              min="10"
+              max="100"
               step="0.5"
-              placeholder="e.g. 5 or 8"
+              placeholder="10"
             />
           </Field>
 
@@ -160,10 +160,10 @@ function SalaryModal({ open, profile, onClose }) {
         </div>
 
         <div className="rounded-xl border border-border bg-muted/30 p-3 text-xs text-muted-foreground space-y-1">
-          <p className="font-semibold text-foreground">How incentives work:</p>
-          <p>• Reach 100% of your target: earn your full incentive rate.</p>
-          <p>• Go above 120%: earn an extra 2.5% on sales above that level.</p>
-          <p>• Below 80% of your target: no incentive is paid.</p>
+          <p className="font-semibold text-foreground">How incentives work (paid invoices excl. GST · 10% per tier):</p>
+          <p>• Earn 10% incentive (minimum 10%) on the starting threshold of each ₹1,00,000 sales tier.</p>
+          <p>• Tier 1 (₹1L–₹1.99L): 10% = ₹10,000 · Tier 2 (₹2L–₹2.99L): 10% = ₹20,000 · Tier 3 (₹3L–₹3.99L): 10% = ₹30,000 · Tier 4 (₹4L–₹4.99L): 10% = ₹40,000.</p>
+          <p>• Below ₹1,00,000 paid invoice sales (excl. GST): ₹0 tier incentive.</p>
         </div>
       </div>
     </FormModal>
@@ -251,10 +251,10 @@ export default function Compensation() {
                 accentClass="border-l-[#2563EB]"
               />
               <StatCard
-                label="Achieved Sales"
+                label="Achieved Sales (Excl. GST)"
                 value={currency(p.target.achievedSales)}
                 delta={`${completion}%`}
-                trend={completion >= 100 ? "up" : completion >= 80 ? "up" : "down"}
+                trend={completion >= 100 ? "up" : p.target.slabIncentive > 0 ? "up" : "down"}
                 accentClass="border-l-[#16A34A]"
               />
               <StatCard
@@ -295,7 +295,7 @@ export default function Compensation() {
                       )}
                     </div>
                     <p className="text-xs text-muted-foreground">
-                      Sales counted: {currency(p.target.achievedSales)} of {currency(p.target.targetAmount)} target
+                      Paid invoices counted (excl. GST): {currency(p.target.achievedSales)} of {currency(p.target.targetAmount)} target
                     </p>
                   </div>
 
@@ -305,7 +305,8 @@ export default function Compensation() {
                       +{currency(p.target.earnedBonus)}
                     </p>
                     <p className="text-xs text-muted-foreground">
-                      {p.target.incentivePercent}% incentive rate on sales
+                      {Math.max(10, Number(p.target.incentivePercent) || 10)}% incentive on sales tiers
+                      {p.target.slabThreshold > 0 ? ` (₹${Number(p.target.slabThreshold).toLocaleString("en-IN")} tier)` : ""}
                     </p>
                   </div>
                 </div>
@@ -336,18 +337,18 @@ export default function Compensation() {
                 <div className="rounded-xl border border-border bg-muted/20 p-4 grid gap-3 sm:grid-cols-3">
                   <div>
                     <span className="text-xs text-muted-foreground">Incentive rate</span>
-                    <p className="text-sm font-bold text-foreground mt-0.5">{p.target.incentivePercent}%</p>
+                    <p className="text-sm font-bold text-foreground mt-0.5">
+                      {Math.max(10, Number(p.target.incentivePercent) || 10)}% per tier (min 10%)
+                    </p>
                   </div>
                   <div>
                     <span className="text-xs text-muted-foreground">Incentive status</span>
                     <p className="text-sm font-bold text-foreground mt-0.5">
-                      {p.target.targetAmount <= 0
+                      {p.configured === false
                         ? "Target not set by admin yet"
-                        : isTargetAchieved
-                          ? "Full incentive earned"
-                          : completion >= 80
-                            ? "Partial incentive earned"
-                            : "Reach 80% of target to qualify"}
+                        : p.target.slabIncentive > 0
+                          ? `₹${Number(p.target.slabThreshold || 0).toLocaleString("en-IN")}+ tier unlocked`
+                          : "Reach ₹1,00,000 paid sales (excl. GST) to qualify"}
                     </p>
                   </div>
                   <div>
@@ -361,51 +362,124 @@ export default function Compensation() {
             </Panel>
 
             {/* BREAKDOWN PANEL */}
-            <div className="grid gap-6 sm:grid-cols-2">
-              <Panel title="Monthly pay breakdown" description="Pay details set by your admin">
-                <dl className="divide-y divide-border text-sm">
-                  <div className="flex justify-between py-2.5">
-                    <dt className="text-muted-foreground">Base salary</dt>
-                    <dd className="font-semibold">{currency(p.salary.basicSalary)}</dd>
-                  </div>
-                  <div className="flex justify-between py-2.5">
-                    <dt className="text-muted-foreground">Allowances (HRA, Travel, Special)</dt>
-                    <dd className="font-semibold text-emerald-600">+{currency(p.salary.allowances)}</dd>
-                  </div>
-                  <div className="flex justify-between py-2.5">
-                    <dt className="text-muted-foreground">Deductions (PF, Tax, Professional)</dt>
-                    <dd className="font-semibold text-rose-500">-{currency(p.salary.deductions)}</dd>
-                  </div>
-                  <div className="flex justify-between py-2.5 font-bold border-t-2 border-border text-base">
-                    <dt className="text-foreground">Base pay after deductions</dt>
-                    <dd className="text-primary">{currency(p.salary.netBaseSalary)}</dd>
-                  </div>
-                </dl>
-              </Panel>
+            {(() => {
+              const tierRate = Math.max(10, Number(p.target.incentivePercent) || 10);
+              const tiers = [
+                { label: "Tier 1", range: "₹1,00,000 – ₹1,99,000", threshold: 100000 },
+                { label: "Tier 2", range: "₹2,00,000 – ₹2,99,000", threshold: 200000 },
+                { label: "Tier 3", range: "₹3,00,000 – ₹3,99,000", threshold: 300000 },
+                { label: "Tier 4", range: "₹4,00,000 – ₹4,99,000", threshold: 400000 }
+              ];
+              return (
+                <div className="grid gap-6 lg:grid-cols-2 items-stretch">
+                  <Panel
+                    title="Monthly pay breakdown"
+                    className="h-full"
+                    bodyClassName="flex flex-col justify-between gap-4"
+                  >
+                    <dl className="divide-y divide-border/80 text-sm">
+                      <div className="flex items-center justify-between gap-4 py-3 first:pt-0">
+                        <dt className="text-muted-foreground">Base salary</dt>
+                        <dd className="font-semibold tabular-nums text-foreground">{currency(p.salary.basicSalary)}</dd>
+                      </div>
+                      <div className="flex items-center justify-between gap-4 py-3">
+                        <dt className="text-muted-foreground">Allowances (HRA, Travel, Special)</dt>
+                        <dd className="font-semibold tabular-nums text-emerald-600">+{currency(p.salary.allowances)}</dd>
+                      </div>
+                      <div className="flex items-center justify-between gap-4 py-3">
+                        <dt className="text-muted-foreground">Deductions (PF, Tax, Professional)</dt>
+                        <dd className="font-semibold tabular-nums text-rose-500">-{currency(p.salary.deductions)}</dd>
+                      </div>
+                      <div className="flex items-center justify-between gap-4 py-3">
+                        <dt className="font-semibold text-foreground">Base pay after deductions</dt>
+                        <dd className="font-semibold tabular-nums text-foreground">{currency(p.salary.netBaseSalary)}</dd>
+                      </div>
+                      <div className="flex items-center justify-between gap-4 py-3 last:pb-0">
+                        <dt className="text-muted-foreground">
+                          Incentive earned
+                          {p.target.slabThreshold > 0 && (
+                            <span className="ml-1.5 text-xs text-emerald-700 font-medium">
+                              ({tierRate}% on ₹{Number(p.target.slabThreshold).toLocaleString("en-IN")} tier)
+                            </span>
+                          )}
+                        </dt>
+                        <dd className="font-semibold tabular-nums text-emerald-600">+{currency(p.target.earnedBonus)}</dd>
+                      </div>
+                    </dl>
 
-              <Panel title="Incentive rules" description="How your sales incentive is calculated">
-                <ul className="space-y-3 text-xs text-muted-foreground">
-                  <li className="flex items-start gap-2">
-                    <CheckCircle2 className="size-4 shrink-0 text-emerald-500 mt-0.5" />
-                    <span>
-                      <strong className="text-foreground">Reach your target:</strong> Earn your full incentive rate ({p.target.incentivePercent}%), added to your monthly pay.
-                    </span>
-                  </li>
-                  <li className="flex items-start gap-2">
-                    <Zap className="size-4 shrink-0 text-amber-500 mt-0.5" />
-                    <span>
-                      <strong className="text-foreground">Go above 120%:</strong> Earn an extra 2.5% incentive on sales above that level.
-                    </span>
-                  </li>
-                  <li className="flex items-start gap-2">
-                    <AlertCircle className="size-4 shrink-0 text-muted-foreground mt-0.5" />
-                    <span>
-                      <strong className="text-foreground">Pay details:</strong> Your admin manages your salary and incentive settings.
-                    </span>
-                  </li>
-                </ul>
-              </Panel>
-            </div>
+                    <div className="rounded-xl border border-border bg-muted/20 px-4 py-3.5 flex items-center justify-between gap-4">
+                      <div>
+                        <p className="text-sm font-bold text-foreground">Expected monthly pay</p>
+                        <p className="text-xs text-muted-foreground">Base pay after deductions + earned incentive</p>
+                      </div>
+                      <p className="text-xl font-bold font-display tabular-nums text-[#18476C]">
+                        {currency(p.totalProjectedPayout)}
+                      </p>
+                    </div>
+                  </Panel>
+
+                  <Panel
+                    title="Incentive rules"
+                    className="h-full"
+                    bodyClassName="flex flex-col justify-between gap-4"
+                  >
+                    <div className="space-y-3 text-xs text-muted-foreground">
+                      <p className="text-sm text-foreground">
+                        Flat <strong>{tierRate}% incentive</strong> (minimum 10%) is awarded on the starting threshold of each sales tier:
+                      </p>
+
+                      <div className="space-y-2">
+                        {tiers.map((tier) => {
+                          const payout = Math.round((tier.threshold * tierRate) / 100);
+                          const isUnlocked = Number(p.target.achievedSales || 0) >= tier.threshold;
+                          return (
+                            <div
+                              key={tier.label}
+                              className={`flex items-center justify-between gap-3 rounded-xl border px-3.5 py-2.5 ${
+                                isUnlocked
+                                  ? "border-emerald-200 bg-emerald-50/60"
+                                  : "border-border bg-muted/20"
+                              }`}
+                            >
+                              <div className="flex items-center gap-2.5 min-w-0">
+                                <span
+                                  className={`inline-flex shrink-0 items-center rounded-md px-2 py-0.5 text-[11px] font-bold ${
+                                    isUnlocked
+                                      ? "bg-emerald-600 text-white"
+                                      : "bg-[#18476C]/10 text-[#18476C]"
+                                  }`}
+                                >
+                                  {tier.label} · {tierRate}%
+                                </span>
+                                <span className="font-medium text-foreground truncate">{tier.range}</span>
+                              </div>
+                              <span className="shrink-0 font-bold text-sm tabular-nums text-emerald-700">
+                                {currency(payout)}
+                              </span>
+                            </div>
+                          );
+                        })}
+                      </div>
+                    </div>
+
+                    <div className="space-y-2 border-t border-border pt-3 text-xs text-muted-foreground">
+                      <p className="flex items-start gap-2">
+                        <CheckCircle2 className="size-4 shrink-0 text-emerald-600 mt-0.5" />
+                        <span>
+                          <strong className="text-foreground">Higher tiers:</strong> Every next ₹1,00,000 tier earns {tierRate}% on that tier&apos;s threshold (e.g. ₹5,00,000 tier → {currency(Math.round((500000 * tierRate) / 100))}).
+                        </span>
+                      </p>
+                      <p className="flex items-start gap-2">
+                        <AlertCircle className="size-4 shrink-0 text-muted-foreground mt-0.5" />
+                        <span>
+                          <strong className="text-foreground">Paid invoices only (excl. GST):</strong> Below ₹1,00,000 paid sales (excl. GST), tier incentive is ₹0. Your admin manages salary and target settings.
+                        </span>
+                      </p>
+                    </div>
+                  </Panel>
+                </div>
+              );
+            })()}
           </div>
         )}
       </AppShell>
@@ -464,7 +538,7 @@ export default function Compensation() {
             <Th>Salesperson</Th>
             <Th>Base pay (₹)</Th>
             <Th>Monthly Target</Th>
-            <Th>Sales paid</Th>
+            <Th>Sales paid (Excl. GST)</Th>
             <Th>Progress</Th>
             <Th>Incentive rate & earned</Th>
             <Th>Expected monthly pay</Th>
@@ -520,7 +594,7 @@ export default function Compensation() {
 
                   <Td>
                     <p className="font-semibold text-emerald-600">{currency(p.target.achievedSales)}</p>
-                    <p className="text-[11px] text-muted-foreground">Closed deals</p>
+                    <p className="text-[11px] text-muted-foreground">Paid invoices (excl. GST)</p>
                   </Td>
 
                   <Td>
@@ -546,8 +620,7 @@ export default function Compensation() {
                         +{currency(p.target.earnedBonus)}
                       </p>
                       <p className="text-[11px] text-muted-foreground">
-                        Rate: {p.target.incentivePercent}%
-                        {p.target.acceleratorAmount > 0 && " + Extra incentive"}
+                        Rate: {Math.max(10, Number(p.target.incentivePercent) || 10)}% per tier
                       </p>
                     </div>
                   </Td>

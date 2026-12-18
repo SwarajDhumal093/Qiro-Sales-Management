@@ -101,11 +101,11 @@ function UserForm({ open, mode, user, roles, onClose }) {
               <Input
                 type="number"
                 name="incentive_percent"
-                min="0"
+                min="10"
                 max="100"
                 step="0.5"
                 defaultValue={raw.incentive_percent ?? ""}
-                placeholder="Optional, e.g. 5"
+                placeholder="Optional, min 10%"
               />
             </Field>
             <Field label="Target start date">

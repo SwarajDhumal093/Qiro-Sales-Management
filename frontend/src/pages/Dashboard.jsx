@@ -1,5 +1,5 @@
 import { AttendanceControls } from "./Attendance";
-import { Link } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import { useEffect, useMemo, useState } from "react";
 import { useAuth } from "../lib/auth";
 import {
@@ -112,6 +112,7 @@ function SalespersonDashboard({
   revenueLive,
   sourceLive
 }) {
+  const navigate = useNavigate();
   const [trendPeriod, setTrendPeriod] = useChartPeriod(periodDays);
   const [interestPeriod, setInterestPeriod] = useChartPeriod(periodDays);
   const [revenuePeriod, setRevenuePeriod] = useChartPeriod(periodDays);
@@ -176,15 +177,16 @@ function SalespersonDashboard({
     }));
   }, [leads, interestPeriod]);
   const stats = [
-    { label: "Monthly Target", value: currency(kpis.monthlyTarget), accentClass: "border-l-[#18476C]" },
-    { label: "Achieved Target", value: currency(kpis.achievedTarget), accentClass: "border-l-[#16A34A]", valueClass: "text-emerald-700" },
-    { label: "Pending Target", value: currency(kpis.pendingTarget), accentClass: "border-l-[#D97706]", valueClass: "text-amber-700" },
-    { label: "Current Salary", value: currency(kpis.currentSalary), accentClass: "border-l-[#7C3AED]" },
-    { label: "Open leads", value: String(kpis.activeLeads), accentClass: "border-l-[#2563EB]" },
+    { label: "Monthly Target", value: currency(kpis.monthlyTarget), accentClass: "border-l-[#18476C]", onClick: () => navigate("/target") },
+    { label: "Achieved Target", value: currency(kpis.achievedTarget), accentClass: "border-l-[#16A34A]", valueClass: "text-emerald-700", onClick: () => navigate("/target") },
+    { label: "Pending Target", value: currency(kpis.pendingTarget), accentClass: "border-l-[#D97706]", valueClass: "text-amber-700", onClick: () => navigate("/target") },
+    { label: "Current Salary", value: currency(kpis.currentSalary), accentClass: "border-l-[#7C3AED]", onClick: () => navigate("/target") },
+    { label: "Open leads", value: String(kpis.activeLeads), accentClass: "border-l-[#2563EB]", onClick: () => navigate("/leads") },
     {
       label: "Quoted",
       value: String(kpis.quotedCount),
-      accentClass: "border-l-[#0D9488]"
+      accentClass: "border-l-[#0D9488]",
+      onClick: () => navigate("/quotations")
     }
   ];
   const hasTrendData = leadTrends.some((row) =>
@@ -434,6 +436,7 @@ function AdminDashboard({
   revenueLive,
   followUpLive
 }) {
+  const navigate = useNavigate();
   const salespeople = useMemo(() => getSalespeople(users), [users]);
   const scopedLeads = useMemo(
     () => filterBySalesperson(leads, selectedSalesperson),
@@ -588,21 +591,24 @@ function AdminDashboard({
       value: selectedSalesperson ? selectedSalesperson.name : (usersLoading ? "…" : String(salespeople.length)),
       icon: Users,
       iconClass: "bg-violet-100 text-violet-700",
-      accentClass: "border-l-[#7C3AED]"
+      accentClass: "border-l-[#7C3AED]",
+      onClick: () => navigate("/users")
     },
     {
       label: "Today's Leads",
       value: String(todayLeads),
       icon: ClipboardList,
       iconClass: "bg-blue-100 text-blue-700",
-      accentClass: "border-l-[#2563EB]"
+      accentClass: "border-l-[#2563EB]",
+      onClick: () => navigate("/leads")
     },
     {
       label: "Open leads",
       value: String(activeLeads),
       icon: Briefcase,
       iconClass: "bg-teal-100 text-teal-700",
-      accentClass: "border-l-[#0D9488]"
+      accentClass: "border-l-[#0D9488]",
+      onClick: () => navigate("/leads")
     },
     {
       label: "Revenue",
@@ -610,7 +616,8 @@ function AdminDashboard({
       icon: IndianRupee,
       iconClass: "bg-primary-soft text-primary",
       accentClass: "border-l-[#18476C]",
-      valueClass: "text-[#18476C]"
+      valueClass: "text-[#18476C]",
+      onClick: () => navigate("/invoices")
     }
   ];
 

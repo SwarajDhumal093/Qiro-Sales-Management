@@ -1,6 +1,6 @@
 const express = require("express");
 const cors = require("cors");
-require("dotenv").config({ quiet: true });
+require("dotenv").config({ override: true, quiet: true });
 
 const pool = require("./config/db");
 const {
